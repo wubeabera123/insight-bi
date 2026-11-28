@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.session import get_db
-from app.models import Membership, User
+from app.models import Membership, Role, User
 
 # tokenUrl powers the "Authorize" button in the /docs page.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -59,3 +59,20 @@ def get_current_membership(
 
 
 CurrentMembership = Annotated[Membership, Depends(get_current_membership)]
+
+
+def require_roles(*roles: Role):
+    """Dependency factory: `Depends(require_roles(Role.owner, Role.admin))`."""
+
+    def checker(membership: CurrentMembership) -> Membership:
+        if membership.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your role does not allow this action",
+            )
+        return membership
+
+    return checker
+
+
+DataManager = Annotated[Membership, Depends(require_roles(Role.owner, Role.admin))]

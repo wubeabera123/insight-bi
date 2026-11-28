@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    max_upload_mb: int = 10
     cors_origins: list[str] = ["http://localhost:3000"]
 
 
