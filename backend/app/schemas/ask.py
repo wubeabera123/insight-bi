@@ -11,6 +11,7 @@ class AskRequest(BaseModel):
 
 
 class AskResponse(BaseModel):
+    id: uuid.UUID | None
     question: str
     status: Literal["success", "failed", "cannot_answer"]
     sql: str | None
@@ -39,3 +40,7 @@ class QueryLogOut(BaseModel):
     duration_ms: int
     model: str
     created_at: datetime
+
+
+class ExplainResponse(BaseModel):
+    explanation: str | None

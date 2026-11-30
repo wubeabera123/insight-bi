@@ -4,12 +4,12 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 4 — natural-language questions (text-to-SQL).
+> Status: 🚧 Step 5 — web frontend (Next.js).
 
 ## Stack
 | Layer | Tech |
 |---|---|
-| Frontend | Next.js + TypeScript + Tailwind (coming next) |
+| Frontend | Next.js 15 + TypeScript + Tailwind 4, TanStack Query, Recharts |
 | Backend | FastAPI (Python 3.12), SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 16 + pgvector |
 | AI | Ollama (local) / free hosted LLM APIs |
@@ -20,6 +20,14 @@ and AI-written explanations.
 cp .env.example .env
 docker compose up --build
 ```
+Frontend (in a second terminal):
+```bash
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+- App: http://localhost:3000
 - API: http://localhost:8000
 - Interactive API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/health
@@ -80,6 +88,10 @@ backend/
     api/routes/        # HTTP endpoints
   alembic/             # database migrations
   tests/               # pytest suite
+frontend/
+  src/app/             # pages: login, register, (app)/ask, datasets, history
+  src/components/      # UI pieces: data table, auto chart, SQL viewer, sidebar
+  src/lib/             # API client, auth context, types, formatting
 docker-compose.yml     # db + backend
 ```
 
@@ -88,7 +100,7 @@ docker-compose.yml     # db + backend
 - [x] Auth (register / login / JWT) + organization creation
 - [x] CSV / Excel upload → Postgres tables (Pandas), one schema per organization
 - [x] Natural-language → SQL with validation (sqlglot) & read-only execution
-- [ ] Charts + Next.js frontend
+- [x] Next.js frontend: login, datasets, ask (auto chart + table + SQL), history
 - [ ] Evaluation suite (accuracy of generated SQL)
 - [ ] Forecasting, "why did X change?" analysis
 - [ ] Export to PDF / Excel, RAG over business docs

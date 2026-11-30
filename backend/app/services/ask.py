@@ -1,6 +1,7 @@
 """The text-to-SQL pipeline: question -> SQL -> validate -> run read-only -> explain."""
 
 import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -24,10 +25,15 @@ class NoDatasetsError(Exception):
     pass
 
 
+class QueryLogNotFound(Exception):
+    pass
+
+
 @dataclass
 class AskResult:
     question: str
     status: str  # success | failed | cannot_answer
+    id: uuid.UUID | None = None  # query log id; use it to fetch the explanation later
     sql: str | None = None
     columns: list[str] = field(default_factory=list)
     rows: list[list[Any]] = field(default_factory=list)
@@ -117,30 +123,64 @@ def ask_question(
         break
 
     if result.status == "success" and explain and result.rows:
-        try:
-            result.explanation = llm.chat(
-                prompts.explain_messages(question, result.columns, result.rows, result.row_count),
-                temperature=0.2,
-                max_tokens=200,
-            ).text.strip()
-        except LLMError:
-            result.explanation = None  # the answer is still useful without it
+        result.explanation = _explain(llm, question, result.columns, result.rows)
 
     result.duration_ms = int((time.perf_counter() - started) * 1000)
-    db.add(
-        QueryLog(
-            organization_id=membership.organization_id,
-            user_id=membership.user_id,
-            question=question,
-            sql=result.sql,
-            status=result.status,
-            error=result.error,
-            explanation=result.explanation,
-            row_count=result.row_count if result.status == "success" else None,
-            attempts=result.attempts,
-            duration_ms=result.duration_ms,
-            model=result.model,
+    log = QueryLog(
+        organization_id=membership.organization_id,
+        user_id=membership.user_id,
+        question=question,
+        sql=result.sql,
+        status=result.status,
+        error=result.error,
+        explanation=result.explanation,
+        row_count=result.row_count if result.status == "success" else None,
+        attempts=result.attempts,
+        duration_ms=result.duration_ms,
+        model=result.model,
+    )
+    db.add(log)
+    db.commit()
+    result.id = log.id
+    return result
+
+
+def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]]) -> str | None:
+    try:
+        return llm.chat(
+            prompts.explain_messages(question, columns, rows, len(rows)),
+            temperature=0.2,
+            max_tokens=200,
+        ).text.strip()
+    except LLMError:
+        return None  # the answer is still useful without it
+
+
+def explain_logged_query(
+    db: Session, membership: Membership, log_id: uuid.UUID, llm: LLMClient | None = None
+) -> str | None:
+    """Explains a previous successful answer (re-runs its SQL read-only, then asks the LLM).
+
+    Lets the UI show the table immediately and load the explanation afterwards.
+    """
+    log = db.scalar(
+        select(QueryLog).where(
+            QueryLog.id == log_id, QueryLog.organization_id == membership.organization_id
         )
     )
+    if log is None or log.status != "success" or not log.sql:
+        raise QueryLogNotFound()
+    if log.explanation:
+        return log.explanation
+
+    settings = get_settings()
+    data = execute_readonly(
+        membership.organization_id, log.sql, settings.query_max_rows, settings.query_timeout_ms
+    )
+    if not data.rows:
+        return None
+    log.explanation = _explain(
+        llm or LLMClient.from_settings(), log.question, data.columns, jsonable_encoder(data.rows)
+    )
     db.commit()
-    return result
+    return log.explanation

@@ -1,0 +1,216 @@
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CircleCheck, CircleHelp, CircleX, Send, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+
+import { DataTable } from "@/components/data-table";
+import { ResultChart } from "@/components/result-chart";
+import { SqlBlock } from "@/components/sql-block";
+import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui";
+import { api } from "@/lib/api";
+import { formatDuration, formatNumber } from "@/lib/format";
+import type { AskResponse, Dataset } from "@/lib/types";
+
+const EXAMPLES = [
+  "Which branch had the highest revenue in October 2026?",
+  "Total revenue per month in 2026",
+  "Top 5 products by quantity sold this year",
+  "Revenue by payment method",
+  "Compare Hawassa revenue in September and October 2026",
+];
+
+function useElapsedSeconds(running: boolean) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return seconds;
+}
+
+function Explanation({ result }: { result: AskResponse }) {
+  const enabled = result.status === "success" && !!result.id && result.rows.length > 0;
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["explain", result.id],
+    queryFn: () => api<{ explanation: string | null }>(`/ask/${result.id}/explain`, { method: "POST" }),
+    enabled,
+    staleTime: Infinity,
+    retry: 0,
+  });
+  if (!enabled) return null;
+  return (
+    <Card className="border-blue-100 bg-blue-50/40">
+      <div className="flex gap-3">
+        <Sparkles className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+        <div className="text-sm leading-relaxed">
+          {isLoading && <Spinner label="Writing a summary… (the table below is already final)" />}
+          {error && <span className="text-text-secondary">Summary unavailable: {error.message}</span>}
+          {data && (data.explanation ?? <span className="text-text-secondary">No summary for this result.</span>)}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function ResultView({ result }: { result: AskResponse }) {
+  const meta = (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+      {result.status === "success" && <Badge tone="success"><CircleCheck className="size-3" aria-hidden /> Answered</Badge>}
+      {result.status === "failed" && <Badge tone="danger"><CircleX className="size-3" aria-hidden /> Failed</Badge>}
+      {result.status === "cannot_answer" && <Badge tone="warning"><CircleHelp className="size-3" aria-hidden /> Not answerable</Badge>}
+      <span>{formatDuration(result.duration_ms)}</span>
+      <span>·</span>
+      <span>{result.model}</span>
+      {result.attempts > 1 && (
+        <>
+          <span>·</span>
+          <span>self-corrected after {result.attempts - 1} failed attempt</span>
+        </>
+      )}
+    </div>
+  );
+
+  if (result.status === "cannot_answer") {
+    return (
+      <div className="space-y-3">
+        {meta}
+        <Alert kind="info" title="Your data can't answer this question">
+          {result.error ?? "Try rephrasing, or upload a dataset that contains this information."}
+        </Alert>
+      </div>
+    );
+  }
+
+  if (result.status === "failed") {
+    return (
+      <div className="space-y-3">
+        {meta}
+        <Alert title="The AI could not produce a working query">{result.error}</Alert>
+        {result.sql && <SqlBlock sql={result.sql} defaultOpen />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {meta}
+      <Explanation result={result} />
+      <ResultChart columns={result.columns} rows={result.rows} />
+      {result.rows.length === 0 ? (
+        <Alert kind="info">The query ran but returned no rows.</Alert>
+      ) : (
+        <div>
+          <p className="mb-2 text-sm text-text-secondary">
+            {formatNumber(result.row_count)} row{result.row_count === 1 ? "" : "s"}
+            {result.truncated && " (showing the first 1,000)"}
+          </p>
+          <DataTable columns={result.columns} rows={result.rows} />
+        </div>
+      )}
+      {result.sql && <SqlBlock sql={result.sql} />}
+    </div>
+  );
+}
+
+function AskPageContent() {
+  const searchParams = useSearchParams();
+  const [question, setQuestion] = useState(searchParams.get("q") ?? "");
+  const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
+
+  const ask = useMutation({
+    mutationFn: (q: string) => api<AskResponse>("/ask", { json: { question: q, explain: false } }),
+  });
+  const elapsed = useElapsedSeconds(ask.isPending);
+
+  function submit(q: string) {
+    const trimmed = q.trim();
+    if (trimmed.length < 3 || ask.isPending) return;
+    setQuestion(trimmed);
+    ask.mutate(trimmed);
+  }
+
+  const noData = datasets.data && datasets.data.length === 0;
+
+  return (
+    <>
+      <PageHeader title="Ask your data" description="Ask a business question in plain English. You'll get the answer, a chart and the SQL used." />
+
+      {noData && (
+        <div className="mb-6">
+          <Alert kind="info">
+            You have no datasets yet. <Link href="/datasets" className="font-medium underline">Upload a CSV or Excel file</Link> first.
+          </Alert>
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(question);
+        }}
+        className="mb-4"
+      >
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 sm:flex-row sm:items-end">
+          <label htmlFor="question" className="sr-only">Your question</label>
+          <textarea
+            id="question"
+            rows={2}
+            maxLength={500}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit(question);
+              }
+            }}
+            placeholder="e.g. Which branch had the highest revenue last month?"
+            className="min-h-12 flex-1 resize-none bg-transparent px-1 text-sm outline-none"
+          />
+          <Button type="submit" loading={ask.isPending} disabled={question.trim().length < 3 || !!noData}>
+            {!ask.isPending && <Send className="size-4" aria-hidden />} Ask
+          </Button>
+        </div>
+      </form>
+
+      <div className="mb-8 flex flex-wrap gap-2">
+        {EXAMPLES.map((ex) => (
+          <button
+            key={ex}
+            type="button"
+            disabled={ask.isPending || !!noData}
+            onClick={() => submit(ex)}
+            className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
+          >
+            {ex}
+          </button>
+        ))}
+      </div>
+
+      {ask.isPending && (
+        <Card>
+          <Spinner label={`Thinking… ${elapsed}s`} />
+          <p className="mt-2 text-xs text-text-muted">
+            The AI writes SQL, it is checked for safety, then run read-only on your data. Local models on a CPU can take 10–40 seconds.
+          </p>
+        </Card>
+      )}
+      {ask.isError && <Alert>{ask.error.message}</Alert>}
+      {ask.data && !ask.isPending && <ResultView result={ask.data} />}
+    </>
+  );
+}
+
+export default function AskPage() {
+  // useSearchParams needs a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={<Spinner label="Loading…" />}>
+      <AskPageContent />
+    </Suspense>
+  );
+}
