@@ -1,0 +1,146 @@
+"""The text-to-SQL pipeline: question -> SQL -> validate -> run read-only -> explain."""
+
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ai import prompts
+from app.ai.executor import QueryExecutionError, ensure_reader_role, execute_readonly
+from app.ai.llm import LLMClient, LLMError
+from app.ai.schema_context import build_schema_context, profile_columns
+from app.ai.sql_guard import UnsafeSQLError, extract_sql, validate_sql
+from app.core.config import get_settings
+from app.models import Dataset, Membership, QueryLog
+
+MAX_ATTEMPTS = 2  # first try + one self-correction
+
+
+class NoDatasetsError(Exception):
+    pass
+
+
+@dataclass
+class AskResult:
+    question: str
+    status: str  # success | failed | cannot_answer
+    sql: str | None = None
+    columns: list[str] = field(default_factory=list)
+    rows: list[list[Any]] = field(default_factory=list)
+    row_count: int = 0
+    truncated: bool = False
+    explanation: str | None = None
+    error: str | None = None
+    attempts: int = 0
+    duration_ms: int = 0
+    model: str = ""
+
+
+def _load_datasets(db: Session, membership: Membership) -> list[Dataset]:
+    datasets = list(
+        db.scalars(
+            select(Dataset)
+            .where(Dataset.organization_id == membership.organization_id)
+            .order_by(Dataset.created_at)
+        )
+    )
+    if not datasets:
+        raise NoDatasetsError()
+
+    # Datasets uploaded before step 4 have no column profile / reader role yet.
+    stale = [d for d in datasets if not all(c.get("profiled") for c in d.columns)]
+    if stale:
+        conn = db.connection()
+        ensure_reader_role(conn, membership.organization_id)
+        for d in stale:
+            d.columns = profile_columns(conn, d.schema_name, d.table_name, d.columns)
+        db.commit()
+    return datasets
+
+
+def ask_question(
+    db: Session,
+    membership: Membership,
+    question: str,
+    explain: bool = True,
+    llm: LLMClient | None = None,
+) -> AskResult:
+    settings = get_settings()
+    llm = llm or LLMClient.from_settings()
+    started = time.perf_counter()
+
+    datasets = _load_datasets(db, membership)
+    allowed_tables = {d.table_name for d in datasets}
+    messages = prompts.sql_messages(build_schema_context(datasets), question, date.today())
+    result = AskResult(question=question, status="failed", model=llm.model)
+
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        result.attempts = attempt
+        reply = llm.chat(messages).text  # LLMError propagates -> 503
+
+        if prompts.CANNOT_ANSWER in reply:
+            result.status = "cannot_answer"
+            result.error = reply.split(prompts.CANNOT_ANSWER, 1)[1].strip(" :`\n") or None
+            result.sql = None
+            break
+
+        candidate = extract_sql(reply)
+        result.sql = candidate
+        try:
+            safe_sql = validate_sql(candidate, allowed_tables, settings.query_max_rows)
+            result.sql = safe_sql
+            data = execute_readonly(
+                membership.organization_id,
+                safe_sql,
+                settings.query_max_rows,
+                settings.query_timeout_ms,
+            )
+        except (UnsafeSQLError, QueryExecutionError) as exc:
+            result.error = str(exc)
+            # Self-correction: show the model its own SQL and the error, try once more.
+            messages += [
+                {"role": "assistant", "content": reply},
+                {"role": "user", "content": prompts.FIX_PROMPT.format(error=exc)},
+            ]
+            continue
+
+        result.status = "success"
+        result.error = None
+        result.columns = data.columns
+        result.rows = jsonable_encoder(data.rows)
+        result.row_count = len(data.rows)
+        result.truncated = data.truncated
+        break
+
+    if result.status == "success" and explain and result.rows:
+        try:
+            result.explanation = llm.chat(
+                prompts.explain_messages(question, result.columns, result.rows, result.row_count),
+                temperature=0.2,
+                max_tokens=200,
+            ).text.strip()
+        except LLMError:
+            result.explanation = None  # the answer is still useful without it
+
+    result.duration_ms = int((time.perf_counter() - started) * 1000)
+    db.add(
+        QueryLog(
+            organization_id=membership.organization_id,
+            user_id=membership.user_id,
+            question=question,
+            sql=result.sql,
+            status=result.status,
+            error=result.error,
+            explanation=result.explanation,
+            row_count=result.row_count if result.status == "success" else None,
+            attempts=result.attempts,
+            duration_ms=result.duration_ms,
+            model=result.model,
+        )
+    )
+    db.commit()
+    return result

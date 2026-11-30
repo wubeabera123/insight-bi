@@ -12,6 +12,9 @@ from sqlalchemy import select, text
 from sqlalchemy import types as sa_types
 from sqlalchemy.orm import Session
 
+from app.ai.executor import ensure_reader_role
+from app.ai.schema_context import profile_columns
+from app.core.identifiers import assert_identifier, org_schema_name
 from app.models import Dataset, Membership
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
@@ -19,8 +22,6 @@ MAX_ROWS = 500_000
 MAX_COLUMNS = 200
 # A column becomes number/date if at least this share of its values parse as one.
 TYPE_MATCH_THRESHOLD = 0.95
-# Every table/schema/column name we create must match this (safe to quote in SQL).
-IDENTIFIER_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 class IngestionError(ValueError):
@@ -28,10 +29,6 @@ class IngestionError(ValueError):
 
 
 # ---------- names ----------
-
-def org_schema_name(organization_id: uuid.UUID) -> str:
-    return f"org_{organization_id.hex}"
-
 
 def to_identifier(raw: Any, fallback: str) -> str:
     """'Total Sales (ETB)' -> 'total_sales_etb'; always a safe SQL identifier."""
@@ -55,12 +52,6 @@ def clean_column_names(columns: list[Any]) -> list[str]:
         used.add(name)
         result.append(name)
     return result
-
-
-def assert_identifier(name: str) -> str:
-    if not IDENTIFIER_RE.match(name):
-        raise ValueError(f"Unsafe SQL identifier: {name!r}")
-    return name
 
 
 # ---------- reading & typing ----------
@@ -200,6 +191,8 @@ def ingest_file(
         method="multi",
         chunksize=max(1, 60_000 // len(df.columns)),  # stay under Postgres' param limit
     )
+    ensure_reader_role(conn, org_id)  # AI queries run as this read-only role
+    labels = profile_columns(conn, schema, table, labels)  # sample values for the LLM
 
     dataset = Dataset(
         organization_id=org_id,

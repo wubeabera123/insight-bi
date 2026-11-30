@@ -16,12 +16,17 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "true" # include pytest in the local dev image
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insight}:${POSTGRES_PASSWORD:-insight}@db:5432/${POSTGRES_DB:-insight}
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # reach Ollama running on your machine
     volumes:
       - ./backend:/app # live reload: code changes apply without rebuilding
     depends_on:

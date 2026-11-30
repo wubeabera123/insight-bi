@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 3 — CSV / Excel data upload.
+> Status: 🚧 Step 4 — natural-language questions (text-to-SQL).
 
 ## Stack
 | Layer | Tech |
@@ -33,6 +33,38 @@ docker compose exec backend python scripts/generate_sample_data.py
 ```
 Upload it via `POST /api/datasets/upload` in the API docs (after Authorize).
 
+## AI setup (free, local)
+1. Install [Ollama](https://ollama.com) and run `ollama pull qwen2.5-coder:7b`
+2. Defaults in `.env` already point to it (`LLM_BASE_URL=http://host.docker.internal:11434/v1`).
+3. Any OpenAI-compatible provider works by changing `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`
+   (examples for Groq and Gemini are in `.env.example`).
+
+Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest revenue last month?"}`
+
+## How a question is answered
+```
+question -> prompt (rules + table descriptions + sample values)
+         -> LLM writes SQL
+         -> SQL guard (sqlglot): one SELECT, only this org's tables, no system functions, LIMIT
+         -> run as read-only org role, READ ONLY transaction, 10s timeout
+         -> on error: show the model its SQL + the error, retry once (self-correction)
+         -> optional plain-language explanation
+         -> logged to query_logs
+```
+
+## Security model
+| Layer | Protection |
+|---|---|
+| API | JWT auth; every request scoped to a membership (`X-Organization-Id`) |
+| Data isolation | Each organization's uploads live in their own Postgres schema |
+| SQL guard | Parses SQL into a syntax tree; rejects writes, DDL, multiple statements, unknown/qualified tables, `pg_*` functions |
+| Database | Per-org `NOLOGIN` reader role with SELECT on its own schema only; `READ ONLY` transaction; `statement_timeout` |
+
+## Tests
+```bash
+docker compose exec backend python -m pytest -q
+```
+
 ## Project structure
 ```
 backend/
@@ -41,11 +73,13 @@ backend/
     core/config.py     # settings from environment variables
     db/base.py         # SQLAlchemy Base, id + timestamp mixins
     db/session.py      # engine + per-request DB session
-    services/          # business logic (auth, file ingestion)
+    ai/                # LLM client, prompts, schema context, SQL guard, read-only executor
+    services/          # business logic (auth, file ingestion, ask pipeline)
     schemas/           # request/response models
     models/            # Organization, User, Membership (multi-tenant core)
     api/routes/        # HTTP endpoints
   alembic/             # database migrations
+  tests/               # pytest suite
 docker-compose.yml     # db + backend
 ```
 
@@ -53,7 +87,7 @@ docker-compose.yml     # db + backend
 - [x] Foundation: Docker, FastAPI, Postgres + pgvector, migrations
 - [x] Auth (register / login / JWT) + organization creation
 - [x] CSV / Excel upload → Postgres tables (Pandas), one schema per organization
-- [ ] Natural-language → SQL with validation (sqlglot) & read-only execution
+- [x] Natural-language → SQL with validation (sqlglot) & read-only execution
 - [ ] Charts + Next.js frontend
 - [ ] Evaluation suite (accuracy of generated SQL)
 - [ ] Forecasting, "why did X change?" analysis

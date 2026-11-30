@@ -1,0 +1,41 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500, examples=["Which branch had the highest revenue last month?"])
+    explain: bool = Field(default=True, description="Also ask the AI for a plain-language summary")
+
+
+class AskResponse(BaseModel):
+    question: str
+    status: Literal["success", "failed", "cannot_answer"]
+    sql: str | None
+    columns: list[str]
+    rows: list[list[Any]]
+    row_count: int
+    truncated: bool
+    explanation: str | None
+    error: str | None
+    attempts: int
+    duration_ms: int
+    model: str
+
+
+class QueryLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    question: str
+    sql: str | None
+    status: str
+    error: str | None
+    explanation: str | None
+    row_count: int | None
+    attempts: int
+    duration_ms: int
+    model: str
+    created_at: datetime

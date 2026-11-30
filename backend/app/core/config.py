@@ -15,6 +15,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     max_upload_mb: int = 10
+
+    # LLM: any OpenAI-compatible API (Ollama, Groq, Gemini, OpenRouter...).
+    llm_base_url: str = "http://host.docker.internal:11434/v1"  # Ollama on your machine
+    llm_model: str = "qwen2.5-coder:7b"
+    llm_api_key: str = "ollama"  # Ollama ignores it; hosted providers need a real key
+    llm_timeout_seconds: float = 180.0
+
+    # Text-to-SQL safety limits
+    query_max_rows: int = 1000
+    query_timeout_ms: int = 10_000
     cors_origins: list[str] = ["http://localhost:3000"]
 
 
