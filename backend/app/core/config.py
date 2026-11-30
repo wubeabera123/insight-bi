@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     max_upload_mb: int = 10
 
+    # Google sign-in (OAuth client of type "Web application"). Empty = disabled.
+    google_client_id: str = ""
+
     # LLM: any OpenAI-compatible API (Ollama, Groq, Gemini, OpenRouter...).
     llm_base_url: str = "http://host.docker.internal:11434/v1"  # Ollama on your machine
     llm_model: str = "qwen2.5-coder:7b"

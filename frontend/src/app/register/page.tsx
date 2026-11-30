@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AuthCard } from "@/components/auth-card";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { Alert, Button, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
@@ -37,7 +38,8 @@ export default function RegisterPage() {
       subtitle="You'll be the owner of a new organization."
       footer={{ text: "Already have an account?", linkText: "Log in", href: "/login" }}
     >
-      <form onSubmit={onSubmit} className="space-y-4">
+      <GoogleSignIn />
+      <form onSubmit={onSubmit} className="mt-4 space-y-4">
         {error && <Alert>{error}</Alert>}
         <Field label="Full name" required autoComplete="name" value={form.full_name} onChange={set("full_name")} />
         <Field label="Email" type="email" required autoComplete="email" value={form.email} onChange={set("email")} />

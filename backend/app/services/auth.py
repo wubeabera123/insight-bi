@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password, verify_password
 from app.models import Membership, Organization, Role, User
 from app.schemas.auth import RegisterRequest
+from app.services.google_auth import GoogleIdentity
 
 
 class EmailAlreadyRegistered(Exception):
@@ -50,6 +51,44 @@ def register_user(db: Session, data: RegisterRequest) -> User:
 
 def authenticate(db: Session, email: str, password: str) -> User | None:
     user = db.scalar(select(User).where(User.email == email.lower()))
-    if user is None or not verify_password(password, user.hashed_password):
+    if user is None or user.hashed_password is None:  # Google-only account
+        return None
+    if not verify_password(password, user.hashed_password):
         return None
     return user
+
+
+def sign_in_with_google(db: Session, identity: GoogleIdentity) -> tuple[User, bool]:
+    """Finds or creates the user for a verified Google identity.
+
+    Returns (user, is_new_user). Matching order:
+      1. same Google account (google_sub) -> sign in
+      2. same verified email -> link Google to the existing account
+         (safe because Google verified the user owns that email)
+      3. otherwise -> new user + their own organization (owner)
+    """
+    user = db.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is None:
+        user = db.scalar(select(User).where(User.email == identity.email))
+        if user is not None:
+            user.google_sub = identity.sub
+            user.avatar_url = user.avatar_url or identity.picture
+            db.commit()
+    if user is not None:
+        return user, False
+
+    first_name = identity.full_name.split()[0] if identity.full_name.strip() else "My"
+    org_name = f"{first_name}'s workspace"
+    user = User(
+        email=identity.email,
+        hashed_password=None,
+        full_name=identity.full_name,
+        google_sub=identity.sub,
+        avatar_url=identity.picture,
+    )
+    org = Organization(name=org_name, slug=_unique_slug(db, org_name))
+    db.add_all([user, org])
+    db.add(Membership(user=user, organization=org, role=Role.owner))
+    db.commit()
+    db.refresh(user)
+    return user, True

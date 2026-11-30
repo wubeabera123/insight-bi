@@ -4,6 +4,7 @@ import { Database, History, LogOut, MessageSquareText, Sparkles } from "lucide-r
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { useAuth } from "@/lib/auth";
 
 const NAV = [
@@ -23,6 +24,13 @@ export function Sidebar() {
           <Sparkles className="size-4" aria-hidden />
         </span>
         InsightBI
+        {/* On small screens the sidebar is a top bar: theme + logout live here. */}
+        <div className="ml-auto flex items-center gap-1 md:hidden">
+          <ThemeSwitcher />
+          <button onClick={logout} aria-label="Log out" className="rounded-md p-1.5 text-text-secondary hover:bg-background hover:text-text">
+            <LogOut className="size-4" aria-hidden />
+          </button>
+        </div>
       </div>
 
       {me && me.organizations.length > 1 ? (
@@ -53,7 +61,7 @@ export function Sidebar() {
               key={href}
               href={href}
               className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
-                active ? "bg-blue-50 text-accent" : "text-text-secondary hover:bg-background hover:text-text"
+                active ? "bg-accent-soft text-accent" : "text-text-secondary hover:bg-background hover:text-text"
               }`}
             >
               <Icon className="size-4" aria-hidden />
@@ -64,6 +72,10 @@ export function Sidebar() {
       </nav>
 
       <div className="hidden border-t border-border p-3 md:block">
+        <div className="mb-3 flex items-center justify-between px-2">
+          <span className="text-xs text-text-muted">Theme</span>
+          <ThemeSwitcher />
+        </div>
         <p className="truncate px-2 text-sm font-medium">{me?.user.full_name}</p>
         <p className="truncate px-2 text-xs text-text-muted">{me?.user.email}</p>
         <button

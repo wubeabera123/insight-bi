@@ -14,11 +14,31 @@ import {
 } from "recharts";
 
 import { formatCell, formatCompact, formatNumber, humanize } from "@/lib/format";
+import { type ResolvedTheme, useTheme } from "@/lib/theme";
 
-// Validated categorical slots 1-3 (see globals.css). Max 3 series per chart.
-const SERIES_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"];
-const GRID = "#ecedf0";
-const AXIS = "#868a94";
+// Validated categorical slots 1-3, each with its own dark-surface step
+// (same hues re-stepped for dark, not an inversion). Max 3 series per chart.
+const CHART_THEME: Record<
+  ResolvedTheme,
+  { series: string[]; grid: string; axis: string; surface: string; text: string; cursor: string }
+> = {
+  light: {
+    series: ["#2a78d6", "#eb6834", "#1baf7a"],
+    grid: "#ecedf0",
+    axis: "#868a94",
+    surface: "#ffffff",
+    text: "#111318",
+    cursor: "rgba(17,19,24,0.05)",
+  },
+  dark: {
+    series: ["#3987e5", "#d95926", "#199e70"],
+    grid: "#2c2f36",
+    axis: "#7c818c",
+    surface: "#171a21",
+    text: "#eceef2",
+    cursor: "rgba(236,238,242,0.06)",
+  },
+};
 const MAX_BARS = 30;
 const MAX_POINTS = 400;
 
@@ -100,10 +120,12 @@ function StatTiles({ spec }: { spec: Extract<ChartSpec, { kind: "stat" }> }) {
 }
 
 export function ResultChart({ columns, rows }: { columns: string[]; rows: unknown[][] }) {
+  const { resolved } = useTheme();
   const spec = pickChart(columns, rows);
   if (!spec) return null;
   if (spec.kind === "stat") return <StatTiles spec={spec} />;
 
+  const t = CHART_THEME[resolved];
   const common = {
     data: spec.data,
     margin: { top: 8, right: 16, bottom: 4, left: 4 },
@@ -111,35 +133,39 @@ export function ResultChart({ columns, rows }: { columns: string[]; rows: unknow
   // Recharts only recognizes axes/grid as DIRECT children, so pass a keyed
   // array (a <>fragment</> would hide them from Recharts).
   const axes = [
-    <CartesianGrid key="grid" vertical={false} stroke={GRID} />,
+    <CartesianGrid key="grid" vertical={false} stroke={t.grid} />,
     <XAxis
       key="x"
       dataKey="__label"
-      tick={{ fill: AXIS, fontSize: 12 }}
+      tick={{ fill: t.axis, fontSize: 12 }}
       tickLine={false}
-      axisLine={{ stroke: GRID }}
+      axisLine={{ stroke: t.grid }}
       interval="preserveStartEnd"
       minTickGap={16}
     />,
-    <YAxis key="y" tickFormatter={formatCompact} tick={{ fill: AXIS, fontSize: 12 }} tickLine={false} axisLine={false} width={56} />,
+    <YAxis key="y" tickFormatter={formatCompact} tick={{ fill: t.axis, fontSize: 12 }} tickLine={false} axisLine={false} width={56} />,
     <Tooltip
       key="tooltip"
       formatter={(value: number, name: string) => [formatNumber(value), name]}
-      contentStyle={{ borderRadius: 8, borderColor: GRID, fontSize: 13 }}
-      cursor={spec.kind === "bar" ? { fill: "rgba(17,19,24,0.04)" } : { stroke: AXIS, strokeDasharray: "3 3" }}
+      contentStyle={{ borderRadius: 8, borderColor: t.grid, backgroundColor: t.surface, color: t.text, fontSize: 13 }}
+      labelStyle={{ color: t.text }}
+      itemStyle={{ color: t.text }}
+      cursor={spec.kind === "bar" ? { fill: t.cursor } : { stroke: t.axis, strokeDasharray: "3 3" }}
     />,
-    ...(spec.series.length > 1 ? [<Legend key="legend" iconType="circle" wrapperStyle={{ fontSize: 13 }} />] : []),
+    ...(spec.series.length > 1
+      ? [<Legend key="legend" iconType="circle" wrapperStyle={{ fontSize: 13, color: t.text }} />]
+      : []),
   ];
 
   return (
-    <div className="rounded-xl border border-border bg-[var(--chart-surface)] p-4" role="img" aria-label={`${spec.kind} chart of ${spec.series.map(humanize).join(", ")}`}>
+    <div className="rounded-xl border border-border bg-chart-surface p-4" role="img" aria-label={`${spec.kind} chart of ${spec.series.map(humanize).join(", ")}`}>
       {spec.series.length === 1 && <p className="mb-2 text-sm font-medium text-text-secondary">{humanize(spec.series[0])}</p>}
       <ResponsiveContainer width="100%" height={300}>
         {spec.kind === "bar" ? (
           <BarChart {...common} barCategoryGap="20%" barGap={2}>
             {axes}
             {spec.series.map((s, i) => (
-              <Bar key={s} dataKey={s} name={humanize(s)} fill={SERIES_COLORS[i]} radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar key={s} dataKey={s} name={humanize(s)} fill={t.series[i]} radius={[4, 4, 0, 0]} maxBarSize={48} />
             ))}
           </BarChart>
         ) : (
@@ -150,10 +176,10 @@ export function ResultChart({ columns, rows }: { columns: string[]; rows: unknow
                 key={s}
                 dataKey={s}
                 name={humanize(s)}
-                stroke={SERIES_COLORS[i]}
+                stroke={t.series[i]}
                 strokeWidth={2}
-                dot={spec.data.length <= 24 ? { r: 3, strokeWidth: 0, fill: SERIES_COLORS[i] } : false}
-                activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+                dot={spec.data.length <= 24 ? { r: 3, strokeWidth: 0, fill: t.series[i] } : false}
+                activeDot={{ r: 5, stroke: t.surface, strokeWidth: 2 }}
                 type="monotone"
               />
             ))}

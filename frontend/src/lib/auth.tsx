@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { api, LOGOUT_EVENT, session } from "@/lib/api";
-import type { Me, Organization, TokenResponse } from "@/lib/types";
+import type { GoogleTokenResponse, Me, Organization, TokenResponse } from "@/lib/types";
 
 interface RegisterInput {
   email: string;
@@ -20,6 +20,8 @@ interface AuthState {
   currentOrg: Organization | undefined;
   login(email: string, password: string): Promise<void>;
   register(input: RegisterInput): Promise<void>;
+  /** Exchanges Google's ID token for our token. Resolves to true for a brand-new account. */
+  loginWithGoogle(credential: string): Promise<boolean>;
   logout(): void;
   switchOrg(id: string): void;
 }
@@ -81,6 +83,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [saveToken],
   );
 
+  const loginWithGoogle = useCallback(
+    async (credential: string) => {
+      const res = await api<GoogleTokenResponse>("/auth/google", { json: { credential } });
+      session.setOrgId(null);
+      setOrgId(null);
+      saveToken(res.access_token);
+      return res.is_new_user;
+    },
+    [saveToken],
+  );
+
   const logout = useCallback(() => {
     session.clear();
     setToken(null);
@@ -98,8 +111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ ready, token, me, currentOrg, login, register, logout, switchOrg }),
-    [ready, token, me, currentOrg, login, register, logout, switchOrg],
+    () => ({ ready, token, me, currentOrg, login, register, loginWithGoogle, logout, switchOrg }),
+    [ready, token, me, currentOrg, login, register, loginWithGoogle, logout, switchOrg],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

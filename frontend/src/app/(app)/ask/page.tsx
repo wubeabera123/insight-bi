@@ -44,7 +44,7 @@ function Explanation({ result }: { result: AskResponse }) {
   });
   if (!enabled) return null;
   return (
-    <Card className="border-blue-100 bg-blue-50/40">
+    <Card className="border-info-border bg-accent-soft/60">
       <div className="flex gap-3">
         <Sparkles className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
         <div className="text-sm leading-relaxed">

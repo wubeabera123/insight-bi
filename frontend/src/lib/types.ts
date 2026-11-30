@@ -6,6 +6,7 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
+  avatar_url: string | null;
 }
 
 export interface Organization {
@@ -24,6 +25,16 @@ export interface TokenResponse {
   access_token: string;
   token_type: string;
   expires_in: number;
+}
+
+export interface GoogleTokenResponse extends TokenResponse {
+  is_new_user: boolean;
+}
+
+export interface AuthProviders {
+  password: boolean;
+  google: boolean;
+  google_client_id: string | null;
 }
 
 export type ColumnType = "integer" | "number" | "text" | "date" | "datetime" | "boolean";

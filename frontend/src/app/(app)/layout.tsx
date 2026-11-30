@@ -27,7 +27,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <div className="md:sticky md:top-0">
+      {/* self-start: a stretched flex child is as tall as the page and can't stick. */}
+      <div className="md:sticky md:top-0 md:self-start">
         <Sidebar />
       </div>
       <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">

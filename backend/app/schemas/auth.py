@@ -18,12 +18,27 @@ class TokenResponse(BaseModel):
     expires_in: int  # seconds
 
 
+class GoogleSignInRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096, description="ID token from Google's button")
+
+
+class GoogleTokenResponse(TokenResponse):
+    is_new_user: bool
+
+
+class AuthProviders(BaseModel):
+    password: bool = True
+    google: bool
+    google_client_id: str | None
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     email: EmailStr
     full_name: str
+    avatar_url: str | None = None
 
 
 class OrganizationOut(BaseModel):

@@ -2,6 +2,8 @@ import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ThemeSwitcher } from "@/components/theme-switcher";
+
 export function AuthCard({
   title,
   subtitle,
@@ -14,7 +16,8 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
+      <ThemeSwitcher className="absolute top-4 right-4 bg-surface shadow-sm" />
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center gap-2 text-lg font-semibold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-white">

@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 5 — web frontend (Next.js).
+> Status: 🚧 Step 6 — light/dark theme and Google sign-in.
 
 ## Stack
 | Layer | Tech |
@@ -49,6 +49,16 @@ Upload it via `POST /api/datasets/upload` in the API docs (after Authorize).
 
 Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest revenue last month?"}`
 
+## Google sign-in (optional)
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**
+   (first time: set up the OAuth consent screen, type *External*, and add yourself as a test user).
+2. **Authorized JavaScript origins:** `http://localhost:3000` (add your deployed URL later). No redirect URI is needed.
+3. Put the client ID in the backend `.env`: `GOOGLE_CLIENT_ID=....apps.googleusercontent.com`, then `docker compose up -d backend`.
+
+The "Continue with Google" button appears automatically. The browser receives a signed ID token from Google;
+the backend verifies its signature, audience, issuer, expiry and `email_verified` before issuing its own JWT.
+New Google users get their own workspace; an existing account with the same verified email is linked.
+
 ## How a question is answered
 ```
 question -> prompt (rules + table descriptions + sample values)
@@ -63,7 +73,7 @@ question -> prompt (rules + table descriptions + sample values)
 ## Security model
 | Layer | Protection |
 |---|---|
-| API | JWT auth; every request scoped to a membership (`X-Organization-Id`) |
+| API | JWT auth (password or verified Google ID token); every request scoped to a membership (`X-Organization-Id`) |
 | Data isolation | Each organization's uploads live in their own Postgres schema |
 | SQL guard | Parses SQL into a syntax tree; rejects writes, DDL, multiple statements, unknown/qualified tables, `pg_*` functions |
 | Database | Per-org `NOLOGIN` reader role with SELECT on its own schema only; `READ ONLY` transaction; `statement_timeout` |
@@ -101,6 +111,7 @@ docker-compose.yml     # db + backend
 - [x] CSV / Excel upload → Postgres tables (Pandas), one schema per organization
 - [x] Natural-language → SQL with validation (sqlglot) & read-only execution
 - [x] Next.js frontend: login, datasets, ask (auto chart + table + SQL), history
+- [x] Light / dark / system theme; Sign in with Google
 - [ ] Evaluation suite (accuracy of generated SQL)
 - [ ] Forecasting, "why did X change?" analysis
 - [ ] Export to PDF / Excel, RAG over business docs

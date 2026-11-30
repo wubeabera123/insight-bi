@@ -12,7 +12,7 @@ type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 const buttonStyles: Record<ButtonVariant, string> = {
   primary: "bg-accent text-white hover:bg-accent-hover disabled:opacity-60",
   secondary: "border border-border bg-surface text-text hover:bg-background disabled:opacity-60",
-  danger: "border border-border bg-surface text-danger hover:bg-red-50 disabled:opacity-60",
+  danger: "border border-border bg-surface text-danger hover:bg-danger-soft disabled:opacity-60",
   ghost: "text-text-secondary hover:bg-background hover:text-text",
 };
 
@@ -84,7 +84,7 @@ export function Alert({ kind = "error", title, children }: { kind?: "error" | "i
       role={kind === "error" ? "alert" : "status"}
       className={cx(
         "flex gap-3 rounded-lg border p-3 text-sm",
-        kind === "error" ? "border-red-200 bg-red-50 text-red-900" : "border-blue-200 bg-blue-50 text-blue-900",
+        kind === "error" ? "border-danger-border bg-danger-soft text-danger-text" : "border-info-border bg-accent-soft text-info-text",
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -107,11 +107,11 @@ export function Spinner({ label }: { label?: string }) {
 
 export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "success" | "danger" | "warning" | "accent"; children: ReactNode }) {
   const tones = {
-    neutral: "bg-gray-100 text-gray-700",
-    success: "bg-green-50 text-success",
-    danger: "bg-red-50 text-danger",
-    warning: "bg-amber-50 text-warning",
-    accent: "bg-blue-50 text-accent",
+    neutral: "bg-neutral-soft text-text-secondary",
+    success: "bg-success-soft text-success",
+    danger: "bg-danger-soft text-danger",
+    warning: "bg-warning-soft text-warning",
+    accent: "bg-accent-soft text-accent",
   };
   return (
     <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>
