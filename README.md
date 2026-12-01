@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 7 — text-to-SQL evaluation suite.
+> Status: 🚧 Step 8 — "why did it change?" driver analysis.
 
 ## Stack
 | Layer | Tech |
@@ -27,7 +27,7 @@ cp .env.example .env.local
 npm install
 npm run dev
 ```
-- App: http://localhost:3002
+- App: http://localhost:3100
 - API: http://localhost:8000
 - Interactive API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/health
@@ -52,7 +52,7 @@ Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest
 ## Google sign-in (optional)
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**
    (first time: set up the OAuth consent screen, type *External*, and add yourself as a test user).
-2. **Authorized JavaScript origins:** `http://localhost:3002` (add your deployed URL later). No redirect URI is needed.
+2. **Authorized JavaScript origins:** `http://localhost:3100` (add your deployed URL later). No redirect URI is needed.
 3. Put the client ID in the backend `.env`: `GOOGLE_CLIENT_ID=....apps.googleusercontent.com`, then `docker compose up -d backend`.
 
 The "Continue with Google" button appears automatically. The browser receives a signed ID token from Google;
@@ -69,6 +69,20 @@ question -> prompt (rules + table descriptions + sample values)
          -> optional plain-language explanation
          -> logged to query_logs
 ```
+
+## Explain a change ("why did sales drop?")
+The **Insights** page compares a measure between two periods (default: the latest complete month vs. the one before)
+and shows exactly where the change came from:
+
+- **Exact math, no AI:** for every categorical column (branch, category, product, payment method…) each segment's
+  value in both periods, its change, and its **share of the total change** (shares within a breakdown add up to 100%).
+  Overlapping slices (a city and its only branch) are shown once among the top drivers. Runs in ~0.2 s.
+- **AI only writes words:** on request, the LLM turns the verified numbers into a 4-line summary
+  (headline, drivers, spread, next question). "Broad-based vs concentrated" is computed in code, not guessed,
+  and the prompt forbids adding up overlapping shares; both were real mistakes caught while testing.
+
+On the sample data, October 2026 vs September: **−25.6%**, broad-based (46 of 50 segments fell), led by
+Electronics and the Hawassa branch (−76.6%), the drop deliberately built into the demo data.
 
 ## Evaluation: how accurate is the AI?
 38 test questions (easy → hard, plus unanswerable and unsafe ones) with hand-written **gold SQL**.
@@ -140,5 +154,6 @@ docker-compose.yml     # db + backend
 - [x] Next.js frontend: login, datasets, ask (auto chart + table + SQL), history
 - [x] Light / dark / system theme; Sign in with Google
 - [x] Evaluation suite: 38 cases, execution accuracy, before/after reports
-- [ ] Forecasting, "why did X change?" analysis
+- [x] "Why did X change?" driver analysis with AI summary
+- [ ] Forecasting
 - [ ] Export to PDF / Excel, RAG over business docs

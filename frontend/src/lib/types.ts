@@ -43,6 +43,9 @@ export interface ColumnInfo {
   name: string;
   original_name: string;
   type: ColumnType;
+  values?: string[] | null; // listed values for low-cardinality text columns
+  min?: string | number | null; // range for numbers and dates
+  max?: string | number | null;
 }
 
 export interface Dataset {
@@ -90,4 +93,56 @@ export interface QueryLog {
   duration_ms: number;
   model: string;
   created_at: string;
+}
+
+// ---------- Insights: "why did X change?" ----------
+
+export interface PeriodRange {
+  start: string; // YYYY-MM-DD, inclusive
+  end: string; // YYYY-MM-DD, exclusive
+}
+
+export interface ChangeRequest {
+  dataset_id: string;
+  metric: string | null; // null = count rows
+  date_column: string;
+  period_a: PeriodRange;
+  period_b: PeriodRange;
+}
+
+export interface ChangeSegment {
+  value: string;
+  a: number;
+  b: number;
+  change: number;
+  change_pct: number | null;
+  share_of_change: number | null;
+}
+
+export interface ChangeDimension {
+  column: string;
+  label: string;
+  segments: ChangeSegment[];
+}
+
+export interface ChangeDriver {
+  dimension: string;
+  dimension_label: string;
+  segment: ChangeSegment;
+}
+
+export interface ChangeAnalysis {
+  dataset_id: string;
+  dataset_name: string;
+  metric: string | null;
+  metric_label: string;
+  date_column: string;
+  period_a: PeriodRange & { label: string };
+  period_b: PeriodRange & { label: string };
+  total_a: number;
+  total_b: number;
+  change: number;
+  change_pct: number | null;
+  dimensions: ChangeDimension[];
+  top_drivers: ChangeDriver[];
 }

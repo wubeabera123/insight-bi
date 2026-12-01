@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://host.docker.internal:11434/v1"  # Ollama on your machine
     llm_model: str = "qwen2.5-coder:7b"
     llm_api_key: str = "ollama"  # Ollama ignores it; hosted providers need a real key
-    llm_timeout_seconds: float = 180.0
+    llm_timeout_seconds: float = 300.0  # local CPU models need minutes for long answers
 
     # Text-to-SQL safety limits
     query_max_rows: int = 1000

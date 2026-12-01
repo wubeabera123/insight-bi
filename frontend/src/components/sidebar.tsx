@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, History, LogOut, MessageSquareText, Sparkles } from "lucide-react";
+import { Database, History, Lightbulb, LogOut, MessageSquareText, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 
 const NAV = [
   { href: "/ask", label: "Ask", icon: MessageSquareText },
+  { href: "/insights", label: "Insights", icon: Lightbulb },
   { href: "/datasets", label: "Datasets", icon: Database },
   { href: "/history", label: "History", icon: History },
 ];

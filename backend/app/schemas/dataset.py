@@ -9,6 +9,10 @@ class ColumnInfo(BaseModel):
     name: str
     original_name: str
     type: Literal["integer", "number", "text", "date", "datetime", "boolean"]
+    # Profile computed at upload: listed values (low-cardinality text) or range (numbers/dates).
+    values: list[str] | None = None
+    min: Any = None
+    max: Any = None
 
 
 class DatasetOut(BaseModel):
