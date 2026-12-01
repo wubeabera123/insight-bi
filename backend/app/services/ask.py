@@ -151,11 +151,12 @@ def ask_question(
 
 def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]]) -> str | None:
     try:
-        return llm.chat(
+        text = llm.chat(
             prompts.explain_messages(question, columns, rows, len(rows)),
             temperature=0.2,
             max_tokens=200,
-        ).text.strip()
+        ).text
+        return text.replace("**", "").strip()  # hosted models like Markdown bold; the UI shows plain text
     except LLMError:
         return None  # the answer is still useful without it
 

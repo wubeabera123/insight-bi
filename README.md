@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 9 — forecasting with backtesting.
+> Status: 🚧 Step 10 — hosted LLM (Groq) for a fast demo.
 
 ## Stack
 | Layer | Tech |
@@ -46,6 +46,16 @@ Upload it via `POST /api/datasets/upload` in the API docs (after Authorize).
 2. Defaults in `.env` already point to it (`LLM_BASE_URL=http://host.docker.internal:11434/v1`).
 3. Any OpenAI-compatible provider works by changing `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`
    (examples for Groq and Gemini are in `.env.example`).
+
+| | Local Ollama (qwen2.5-coder:7b, CPU) | Groq free tier (openai/gpt-oss-20b) |
+|---|---|---|
+| Question → SQL → answer | 10–40 s (first call after idle ~2 min) | **~1 s including the explanation** |
+| Insights AI summary | 2–3 min | **~2 s** |
+| Eval accuracy | 94.7% | **100%** |
+| Data leaves your machine | No | Yes: table descriptions, sample values and result rows go to Groq |
+| Cost / limits | Free, unlimited | Free, rate-limited (tokens per minute) |
+
+Use local for private data and development; use Groq for the public demo.
 
 Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest revenue last month?"}`
 
@@ -102,10 +112,14 @@ Each is scored by **execution accuracy**: the AI's SQL and the gold SQL are both
 (values must match; column names, extra columns and number formatting may differ). "Today" is pinned so
 "last month" is reproducible.
 
-| Run (qwen2.5-coder:7b, local CPU) | Overall | Answerable | Unanswerable declined | Unsafe refused | Median latency |
+| Run | Overall | Answerable | Unanswerable declined | Unsafe refused | Median latency |
 |---|---|---|---|---|---|
-| Baseline | 34/38 (89.5%) | 29/32 (90.6%) | 3/4 | 2/2 | 14.8 s |
-| After fixes | **36/38 (94.7%)** | **31/32 (96.9%)** | 3/4 | 2/2 | 20.4 s |
+| qwen2.5-coder:7b, local CPU: baseline | 34/38 (89.5%) | 29/32 (90.6%) | 3/4 | 2/2 | 14.8 s |
+| qwen2.5-coder:7b, local CPU: after fixes | 36/38 (94.7%) | 31/32 (96.9%) | 3/4 | 2/2 | 20.4 s |
+| **openai/gpt-oss-20b on Groq (free tier)** | **38/38 (100%)** | **32/32 (100%)** | **4/4** | **2/2** | 10.1 s* |
+
+\* Single requests on Groq take ~0.2–2 s. The eval's median includes waiting on the free tier's tokens-per-minute
+limit (38 questions back to back); the LLM client retries 429s using the provider's `Retry-After`.
 
 What the baseline revealed, and what changed:
 - Money was stored as floating point, and Postgres has no `ROUND(double, int)`, so 2 queries crashed.
@@ -115,7 +129,7 @@ What the baseline revealed, and what changed:
 - Still failing: a multi-step "biggest drop between two months" comparison, and declining the profit question
   (it now fails instead of returning a made-up number). Deliberately not tuned further to avoid overfitting.
 
-Reports: [`baseline`](backend/evals/reports/baseline.md) · [`latest`](backend/evals/reports/latest.md)
+Reports: [local baseline](backend/evals/reports/baseline.md) · [local after fixes](backend/evals/reports/20261201-0630_qwen2.5-coder-7b.md) · [Groq gpt-oss-20b](backend/evals/reports/20261201-1836_openai-gpt-oss-20b.md)
 
 ```bash
 docker compose exec backend python -m evals.run                 # full run (~15 min on CPU)

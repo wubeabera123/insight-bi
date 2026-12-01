@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5-coder:7b"
     llm_api_key: str = "ollama"  # Ollama ignores it; hosted providers need a real key
     llm_timeout_seconds: float = 300.0  # local CPU models need minutes for long answers
+    llm_max_retries: int = 3  # retries on rate limits (429) and temporary server errors
+    llm_reasoning_effort: str = ""  # "low" for reasoning models such as Groq's openai/gpt-oss-*
 
     # Text-to-SQL safety limits
     query_max_rows: int = 1000
