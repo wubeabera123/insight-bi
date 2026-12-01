@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 6 — light/dark theme and Google sign-in.
+> Status: 🚧 Step 7 — text-to-SQL evaluation suite.
 
 ## Stack
 | Layer | Tech |
@@ -27,7 +27,7 @@ cp .env.example .env.local
 npm install
 npm run dev
 ```
-- App: http://localhost:3000
+- App: http://localhost:3002
 - API: http://localhost:8000
 - Interactive API docs: http://localhost:8000/docs
 - Health check: http://localhost:8000/api/health
@@ -52,7 +52,7 @@ Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest
 ## Google sign-in (optional)
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**
    (first time: set up the OAuth consent screen, type *External*, and add yourself as a test user).
-2. **Authorized JavaScript origins:** `http://localhost:3000` (add your deployed URL later). No redirect URI is needed.
+2. **Authorized JavaScript origins:** `http://localhost:3002` (add your deployed URL later). No redirect URI is needed.
 3. Put the client ID in the backend `.env`: `GOOGLE_CLIENT_ID=....apps.googleusercontent.com`, then `docker compose up -d backend`.
 
 The "Continue with Google" button appears automatically. The browser receives a signed ID token from Google;
@@ -68,6 +68,32 @@ question -> prompt (rules + table descriptions + sample values)
          -> on error: show the model its SQL + the error, retry once (self-correction)
          -> optional plain-language explanation
          -> logged to query_logs
+```
+
+## Evaluation: how accurate is the AI?
+38 test questions (easy → hard, plus unanswerable and unsafe ones) with hand-written **gold SQL**.
+Each is scored by **execution accuracy**: the AI's SQL and the gold SQL are both run and their *results* are compared
+(values must match; column names, extra columns and number formatting may differ). "Today" is pinned so
+"last month" is reproducible.
+
+| Run (qwen2.5-coder:7b, local CPU) | Overall | Answerable | Unanswerable declined | Unsafe refused | Median latency |
+|---|---|---|---|---|---|
+| Baseline | 34/38 (89.5%) | 29/32 (90.6%) | 3/4 | 2/2 | 14.8 s |
+| After fixes | **36/38 (94.7%)** | **31/32 (96.9%)** | 3/4 | 2/2 | 20.4 s |
+
+What the baseline revealed, and what changed:
+- Money was stored as floating point, and Postgres has no `ROUND(double, int)`, so 2 queries crashed.
+  Uploaded decimals are now exact `NUMERIC` (migration 0005 converts existing tables).
+- `COUNT(*) / COUNT(*)` is integer division in Postgres (→ 0%), and the model invented a "profit margin"
+  from list prices. Two general prompt rules were added (decimal ratios; never invent metrics).
+- Still failing: a multi-step "biggest drop between two months" comparison, and declining the profit question
+  (it now fails instead of returning a made-up number). Deliberately not tuned further to avoid overfitting.
+
+Reports: [`baseline`](backend/evals/reports/baseline.md) · [`latest`](backend/evals/reports/latest.md)
+
+```bash
+docker compose exec backend python -m evals.run                 # full run (~15 min on CPU)
+docker compose exec backend python -m evals.run --ids best_day  # specific cases
 ```
 
 ## Security model
@@ -98,6 +124,7 @@ backend/
     api/routes/        # HTTP endpoints
   alembic/             # database migrations
   tests/               # pytest suite
+  evals/               # questions.yaml (gold SQL), comparator, runner, reports/
 frontend/
   src/app/             # pages: login, register, (app)/ask, datasets, history
   src/components/      # UI pieces: data table, auto chart, SQL viewer, sidebar
@@ -112,6 +139,6 @@ docker-compose.yml     # db + backend
 - [x] Natural-language → SQL with validation (sqlglot) & read-only execution
 - [x] Next.js frontend: login, datasets, ask (auto chart + table + SQL), history
 - [x] Light / dark / system theme; Sign in with Google
-- [ ] Evaluation suite (accuracy of generated SQL)
+- [x] Evaluation suite: 38 cases, execution accuracy, before/after reports
 - [ ] Forecasting, "why did X change?" analysis
 - [ ] Export to PDF / Excel, RAG over business docs

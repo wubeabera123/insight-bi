@@ -113,7 +113,7 @@ def infer_types(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
                 s = s.astype("Int64")  # e.g. quantities that had blanks
                 label, sql_type = "integer", sa_types.BigInteger()
             else:
-                label, sql_type = "number", sa_types.Float(precision=53)
+                label, sql_type = "number", sa_types.Numeric()  # exact decimals: right for money, ROUND(x, 2) works
         elif ptypes.is_datetime64_any_dtype(s):
             if s.dt.tz is not None:
                 s = s.dt.tz_convert(None)

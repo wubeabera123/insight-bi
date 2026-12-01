@@ -17,7 +17,11 @@ Rules:
 5. For date ranges use: column >= start AND column < start_of_next_period.
 6. Use clear column aliases (e.g. total_revenue). Round money to 2 decimals with ROUND(x::numeric, 2).
 7. Today is {today}. Interpret "this month", "last month", "this year" relative to today.
-8. If the question cannot be answered from these tables, reply exactly:
+8. Integer division truncates in PostgreSQL (3 / 4 = 0). For ratios and percentages write
+   100.0 * part / total so the result is a decimal.
+9. Never invent a business metric the tables cannot measure. For example, there is no cost,
+   profit, customer or employee data unless a column for it is listed below; do not approximate it.
+10. If the question cannot be answered from these tables, reply exactly:
    {cannot}: <short reason>
 
 Return ONLY the SQL inside a ```sql code block. No explanation.

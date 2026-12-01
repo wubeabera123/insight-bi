@@ -74,6 +74,8 @@ def ask_question(
     question: str,
     explain: bool = True,
     llm: LLMClient | None = None,
+    today: date | None = None,  # evaluations pin this so "last month" is reproducible
+    log: bool = True,  # evaluations don't write to the organization's history
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
@@ -81,7 +83,7 @@ def ask_question(
 
     datasets = _load_datasets(db, membership)
     allowed_tables = {d.table_name for d in datasets}
-    messages = prompts.sql_messages(build_schema_context(datasets), question, date.today())
+    messages = prompts.sql_messages(build_schema_context(datasets), question, today or date.today())
     result = AskResult(question=question, status="failed", model=llm.model)
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -126,7 +128,9 @@ def ask_question(
         result.explanation = _explain(llm, question, result.columns, result.rows)
 
     result.duration_ms = int((time.perf_counter() - started) * 1000)
-    log = QueryLog(
+    if not log:
+        return result
+    entry = QueryLog(
         organization_id=membership.organization_id,
         user_id=membership.user_id,
         question=question,
@@ -139,9 +143,9 @@ def ask_question(
         duration_ms=result.duration_ms,
         model=result.model,
     )
-    db.add(log)
+    db.add(entry)
     db.commit()
-    result.id = log.id
+    result.id = entry.id
     return result
 
 

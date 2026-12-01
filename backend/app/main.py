@@ -8,10 +8,13 @@ settings = get_settings()
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
-# Allow the Next.js frontend (localhost:3000) to call this API from the browser.
+# Allow the Next.js frontend to call this API from the browser. In development any
+# localhost port is allowed (Next.js moves to 3001, 3002... when 3000 is busy);
+# in production only the exact CORS_ORIGINS are.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+" if settings.environment == "development" else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
