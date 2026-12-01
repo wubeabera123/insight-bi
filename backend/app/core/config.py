@@ -1,6 +1,9 @@
+import json
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -9,7 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "InsightBI"
-    environment: str = "development"
+    environment: str = "development"  # "production" on the deployed server
     database_url: str = "postgresql+psycopg://insight:insight@localhost:5433/insight"
     secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"
@@ -30,7 +33,44 @@ class Settings(BaseSettings):
     # Text-to-SQL safety limits
     query_max_rows: int = 1000
     query_timeout_ms: int = 10_000
-    cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Public-demo protection (0 = unlimited). Each AI call costs the LLM provider's quota.
+    ai_requests_per_minute: int = 0
+    ai_requests_per_day: int = 0
+    max_datasets_per_org: int = 0
+
+    # Comma-separated or JSON list, e.g. "https://insightbi.vercel.app,http://localhost:3100"
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3100"]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if value.startswith("["):
+                return json.loads(value)
+            return [v.strip().rstrip("/") for v in value.split(",") if v.strip()]
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg_driver(cls, value: str) -> str:
+        # Hosted Postgres (Neon, Render, Supabase) gives "postgres://" or "postgresql://";
+        # SQLAlchemy needs the driver named explicitly.
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
+    @model_validator(mode="after")
+    def _safe_in_production(self) -> "Settings":
+        if self.environment == "production" and (self.secret_key == "change-me" or len(self.secret_key) < 32):
+            raise ValueError("SECRET_KEY must be a random string of at least 32 characters in production")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
 
 
 @lru_cache

@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 10 — hosted LLM (Groq) for a fast demo.
+> Status: 🚧 Step 11 — deployment-ready (Neon + Render + Vercel). See [DEPLOY.md](DEPLOY.md).
 
 ## Stack
 | Layer | Tech |
@@ -182,4 +182,5 @@ docker-compose.yml     # db + backend
 - [x] Evaluation suite: 38 cases, execution accuracy, before/after reports
 - [x] "Why did X change?" driver analysis with AI summary
 - [x] Forecasting: ETS on daily data, 80% range, backtest vs naive baseline
+- [x] Deployment: production config, demo account, AI rate limits ([DEPLOY.md](DEPLOY.md))
 - [ ] Export to PDF / Excel, RAG over business docs

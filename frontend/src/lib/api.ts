@@ -1,7 +1,7 @@
 // The only place that talks to the backend: adds auth + organization headers
 // and turns FastAPI errors into readable messages.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const TOKEN_KEY = "insightbi.token";
 const ORG_KEY = "insightbi.org";
 export const LOGOUT_EVENT = "insightbi:logout";

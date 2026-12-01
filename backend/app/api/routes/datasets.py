@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentMembership, DataManager, DbSession
 from app.core.config import get_settings
@@ -40,7 +40,17 @@ async def upload_dataset(
     name: Annotated[str | None, Form(max_length=200)] = None,
 ) -> Dataset:
     """Upload a CSV/Excel file; it becomes a queryable table for your organization."""
-    max_bytes = get_settings().max_upload_mb * 1024 * 1024
+    settings = get_settings()
+    if settings.max_datasets_per_org:
+        count = db.scalar(
+            select(func.count()).select_from(Dataset).where(Dataset.organization_id == membership.organization_id)
+        )
+        if count >= settings.max_datasets_per_org:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                f"Demo limit: at most {settings.max_datasets_per_org} datasets per organization. Delete one first.",
+            )
+    max_bytes = settings.max_upload_mb * 1024 * 1024
     content = await file.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise HTTPException(

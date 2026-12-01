@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.ai.executor import QueryExecutionError
 from app.ai.llm import LLMError
-from app.api.deps import CurrentMembership, DbSession
+from app.api.deps import AIMembership, CurrentMembership, DbSession
 from app.models import QueryLog
 from app.schemas.ask import AskRequest, AskResponse, ExplainResponse, QueryLogOut
 from app.services.ask import (
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/ask", tags=["ask"])
 
 
 @router.post("", response_model=AskResponse)
-def ask(data: AskRequest, db: DbSession, membership: CurrentMembership) -> AskResponse:
+def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskResponse:
     """Ask a business question in plain English; get SQL, results and an explanation."""
     try:
         result = ask_question(db, membership, data.question.strip(), explain=data.explain)
@@ -50,7 +50,7 @@ def history(
 
 
 @router.post("/{log_id}/explain", response_model=ExplainResponse)
-def explain(log_id: uuid.UUID, db: DbSession, membership: CurrentMembership) -> ExplainResponse:
+def explain(log_id: uuid.UUID, db: DbSession, membership: AIMembership) -> ExplainResponse:
     """Plain-language explanation of a previous successful answer (slow on CPU: call it async)."""
     try:
         return ExplainResponse(explanation=explain_logged_query(db, membership, log_id))

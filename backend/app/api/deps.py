@@ -6,6 +6,8 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.rate_limit import limiter
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models import Membership, Role, User
@@ -76,3 +78,15 @@ def require_roles(*roles: Role):
 
 
 DataManager = Annotated[Membership, Depends(require_roles(Role.owner, Role.admin))]
+
+
+def ai_rate_limit(membership: CurrentMembership) -> Membership:
+    """Limits AI calls per user (configured by AI_REQUESTS_PER_MINUTE / _PER_DAY; 0 = off)."""
+    settings = get_settings()
+    key = f"ai:{membership.user_id}"
+    limiter.check(key, settings.ai_requests_per_minute, 60)
+    limiter.check(key, settings.ai_requests_per_day, 24 * 60 * 60)
+    return membership
+
+
+AIMembership = Annotated[Membership, Depends(ai_rate_limit)]

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.ai.executor import QueryExecutionError
 from app.ai.llm import LLMError
-from app.api.deps import CurrentMembership, DbSession
+from app.api.deps import AIMembership, CurrentMembership, DbSession
 from app.schemas.insights import (
     ChangeAnalysisOut,
     ChangeRequest,
@@ -51,7 +51,7 @@ def explain_change(data: ChangeRequest, db: DbSession, membership: CurrentMember
 
 
 @router.post("/change/summary", response_model=ChangeSummaryOut)
-def explain_change_summary(data: ChangeRequest, db: DbSession, membership: CurrentMembership) -> ChangeSummaryOut:
+def explain_change_summary(data: ChangeRequest, db: DbSession, membership: AIMembership) -> ChangeSummaryOut:
     """Plain-language summary of the same analysis, written by the AI from verified numbers (slow on CPU)."""
     analysis = _analyze(data, db, membership)
     try:
