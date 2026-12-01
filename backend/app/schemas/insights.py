@@ -65,3 +65,41 @@ class ChangeAnalysisOut(BaseModel):
 
 class ChangeSummaryOut(BaseModel):
     summary: str | None
+
+
+class ForecastRequest(BaseModel):
+    dataset_id: uuid.UUID
+    metric: str | None = Field(default=None, description="Numeric column to sum; omit to count rows")
+    date_column: str
+    horizon_months: int = Field(default=3, ge=1, le=6)
+
+
+class MonthPointOut(BaseModel):
+    month: str
+    value: float
+    low: float | None = None
+    high: float | None = None
+    actual_part: float | None = None
+    actual_days: int | None = None
+
+
+class BacktestOut(BaseModel):
+    months: list[str]
+    actual: list[float]
+    model: list[float]
+    naive: list[float]
+    model_mape: float
+    naive_mape: float
+    beats_naive: bool
+
+
+class ForecastOut(BaseModel):
+    dataset_id: uuid.UUID
+    dataset_name: str
+    metric: str | None
+    metric_label: str
+    method: str
+    history: list[MonthPointOut]
+    forecast: list[MonthPointOut]
+    backtest: BacktestOut | None
+    notes: list[str]

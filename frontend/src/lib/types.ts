@@ -146,3 +146,36 @@ export interface ChangeAnalysis {
   dimensions: ChangeDimension[];
   top_drivers: ChangeDriver[];
 }
+
+// ---------- Forecast ----------
+
+export interface MonthPoint {
+  month: string; // YYYY-MM
+  value: number;
+  low: number | null;
+  high: number | null;
+  actual_part: number | null; // partial month: amount that already happened
+  actual_days: number | null;
+}
+
+export interface Backtest {
+  months: string[];
+  actual: number[];
+  model: number[];
+  naive: number[];
+  model_mape: number;
+  naive_mape: number;
+  beats_naive: boolean;
+}
+
+export interface ForecastResult {
+  dataset_id: string;
+  dataset_name: string;
+  metric: string | null;
+  metric_label: string;
+  method: string;
+  history: MonthPoint[];
+  forecast: MonthPoint[];
+  backtest: Backtest | null;
+  notes: string[];
+}

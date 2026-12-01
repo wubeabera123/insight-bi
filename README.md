@@ -4,7 +4,7 @@ Ask your business data questions in plain English. InsightBI turns them into
 **validated, read-only SQL**, runs them safely, and answers with tables, charts
 and AI-written explanations.
 
-> Status: 🚧 Step 8 — "why did it change?" driver analysis.
+> Status: 🚧 Step 9 — forecasting with backtesting.
 
 ## Stack
 | Layer | Tech |
@@ -84,6 +84,18 @@ and shows exactly where the change came from:
 On the sample data, October 2026 vs September: **−25.6%**, broad-based (46 of 50 segments fell), led by
 Electronics and the Hawassa branch (−76.6%), the drop deliberately built into the demo data.
 
+## Forecast
+The **Forecast** page predicts a measure for the next 1–6 full months. It uses statistics, not an LLM:
+
+- **Model:** ETS exponential smoothing (statsmodels) on **daily** totals, with a damped trend plus the weekly pattern.
+  500 simulated futures are summed per month, which gives a **point forecast and an 80% range**.
+  A partial current month combines what already happened with a forecast for the remaining days.
+- **Backtest:** the last N complete months are hidden, forecast from the data before them, and compared with a
+  naive "same as last month" guess. On the sample data (Aug–Oct 2026) the model's average error was **13.5%**
+  vs **15.8%** for the naive guess: better, but modestly, and the page says so.
+- **Stated limits:** with fewer than 24 months of history, yearly seasonality (holiday peaks) can't be learned,
+  and the page shows that note instead of hiding it.
+
 ## Evaluation: how accurate is the AI?
 38 test questions (easy → hard, plus unanswerable and unsafe ones) with hand-written **gold SQL**.
 Each is scored by **execution accuracy**: the AI's SQL and the gold SQL are both run and their *results* are compared
@@ -155,5 +167,5 @@ docker-compose.yml     # db + backend
 - [x] Light / dark / system theme; Sign in with Google
 - [x] Evaluation suite: 38 cases, execution accuracy, before/after reports
 - [x] "Why did X change?" driver analysis with AI summary
-- [ ] Forecasting
+- [x] Forecasting: ETS on daily data, 80% range, backtest vs naive baseline
 - [ ] Export to PDF / Excel, RAG over business docs

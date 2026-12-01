@@ -9,18 +9,12 @@ import { ChangeBarChart } from "@/components/change-bar-chart";
 import { Alert, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
+import { COUNT_ROWS, DATE_TYPES, NUMERIC_TYPES, datedDatasets, pickMetric } from "@/lib/dataset-columns";
 import { defaultMonths, monthToPeriod } from "@/lib/periods";
-import type { ChangeAnalysis, ChangeDimension, ChangeRequest, ColumnInfo, Dataset } from "@/lib/types";
+import type { ChangeAnalysis, ChangeDimension, ChangeRequest, Dataset } from "@/lib/types";
 
-const NUMERIC = new Set(["integer", "number"]);
-const DATES = new Set(["date", "datetime"]);
-const COUNT_ROWS = "__count__";
-
-function pickMetric(columns: ColumnInfo[]): string {
-  const numeric = columns.filter((c) => NUMERIC.has(c.type));
-  const money = numeric.find((c) => /total|revenue|amount|sales/i.test(c.name));
-  return (money ?? numeric[0])?.name ?? COUNT_ROWS;
-}
+const NUMERIC = NUMERIC_TYPES;
+const DATES = DATE_TYPES;
 
 function signed(n: number) {
   return `${n > 0 ? "+" : ""}${formatNumber(n)}`;
@@ -197,13 +191,7 @@ function DimensionBreakdown({ dimensions, analysis }: { dimensions: ChangeDimens
 export default function InsightsPage() {
   const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
   // Datasets with a date column, biggest first: transaction tables (sales) beat small lookup tables.
-  const usable = useMemo(
-    () =>
-      (datasets.data ?? [])
-        .filter((d) => d.columns.some((c) => DATES.has(c.type)))
-        .sort((x, y) => y.row_count - x.row_count),
-    [datasets.data],
-  );
+  const usable = useMemo(() => datedDatasets(datasets.data), [datasets.data]);
 
   const [datasetId, setDatasetId] = useState("");
   const [metric, setMetric] = useState(COUNT_ROWS);
