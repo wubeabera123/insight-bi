@@ -1,5 +1,6 @@
 import re
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -66,15 +67,23 @@ def sign_in_with_google(db: Session, identity: GoogleIdentity) -> tuple[User, bo
       2. same verified email -> link Google to the existing account
          (safe because Google verified the user owns that email)
       3. otherwise -> new user + their own organization (owner)
+    Google has verified the email, so the account is marked verified either way.
     """
     user = db.scalar(select(User).where(User.google_sub == identity.sub))
     if user is None:
         user = db.scalar(select(User).where(User.email == identity.email))
         if user is not None:
+            if user.email_verified_at is None:
+                # Pre-account-takeover guard: someone else may have registered this email
+                # (never verified) and set the password. The real owner just proved
+                # ownership via Google, so that unproven password must stop working.
+                user.hashed_password = None
             user.google_sub = identity.sub
             user.avatar_url = user.avatar_url or identity.picture
-            db.commit()
     if user is not None:
+        if user.email_verified_at is None:
+            user.email_verified_at = datetime.now(UTC)
+        db.commit()
         return user, False
 
     first_name = identity.full_name.split()[0] if identity.full_name.strip() else "My"
@@ -85,6 +94,7 @@ def sign_in_with_google(db: Session, identity: GoogleIdentity) -> tuple[User, bo
         full_name=identity.full_name,
         google_sub=identity.sub,
         avatar_url=identity.picture,
+        email_verified_at=datetime.now(UTC),
     )
     org = Organization(name=org_name, slug=_unique_slug(db, org_name))
     db.add_all([user, org])

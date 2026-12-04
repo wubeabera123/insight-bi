@@ -140,6 +140,7 @@ docker compose exec backend python -m evals.run --ids best_day  # specific cases
 | Layer | Protection |
 |---|---|
 | API | JWT auth (password or verified Google ID token); every request scoped to a membership (`X-Organization-Id`) |
+| Accounts | Email verification before first login (signed 24 h links, rate-limited resend); Google sign-in can't be hijacked by an unverified account using the same email |
 | Data isolation | Each organization's uploads live in their own Postgres schema |
 | SQL guard | Parses SQL into a syntax tree; rejects writes, DDL, multiple statements, unknown/qualified tables, `pg_*` functions |
 | Database | Per-org `NOLOGIN` reader role with SELECT on its own schema only; `READ ONLY` transaction; `statement_timeout` |

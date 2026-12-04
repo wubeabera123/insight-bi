@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { api, LOGOUT_EVENT, session } from "@/lib/api";
-import type { GoogleTokenResponse, Me, Organization, TokenResponse } from "@/lib/types";
+import type { GoogleTokenResponse, Me, Organization, RegisterResponse, TokenResponse } from "@/lib/types";
 
 interface RegisterInput {
   email: string;
@@ -19,7 +19,11 @@ interface AuthState {
   me: Me | undefined;
   currentOrg: Organization | undefined;
   login(email: string, password: string): Promise<void>;
-  register(input: RegisterInput): Promise<void>;
+  /** Creates the account and sends a verification email; does NOT log in. */
+  register(input: RegisterInput): Promise<RegisterResponse>;
+  /** Confirms the email from the link and logs in. */
+  verifyEmail(token: string): Promise<void>;
+  resendVerification(email: string): Promise<string>;
   /** Exchanges Google's ID token for our token. Resolves to true for a brand-new account. */
   loginWithGoogle(credential: string): Promise<boolean>;
   logout(): void;
@@ -74,13 +78,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    async (input: RegisterInput) => {
-      const res = await api<TokenResponse>("/auth/register", { json: input });
+    (input: RegisterInput) => api<RegisterResponse>("/auth/register", { json: input }),
+    [],
+  );
+
+  const verifyEmail = useCallback(
+    async (token: string) => {
+      const res = await api<TokenResponse>("/auth/verify-email", { json: { token } });
       session.setOrgId(null);
       setOrgId(null);
       saveToken(res.access_token);
     },
     [saveToken],
+  );
+
+  const resendVerification = useCallback(
+    async (email: string) => (await api<{ message: string }>("/auth/resend-verification", { json: { email } })).message,
+    [],
   );
 
   const loginWithGoogle = useCallback(
@@ -111,8 +125,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ ready, token, me, currentOrg, login, register, loginWithGoogle, logout, switchOrg }),
-    [ready, token, me, currentOrg, login, register, loginWithGoogle, logout, switchOrg],
+    () => ({ ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, logout, switchOrg }),
+    [ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, logout, switchOrg],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

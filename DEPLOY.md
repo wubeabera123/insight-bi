@@ -50,9 +50,29 @@ Google Cloud Console → Credentials → your OAuth client → **Authorized Java
 While the OAuth consent screen is in *Testing* mode, only listed test users can sign in. Publish the app to let anyone sign in;
 the basic email and profile scopes don't need Google verification.
 
+## 6. Email verification (Brevo, free)
+New email/password accounts must confirm their address before they can log in. Google and demo accounts don't need this.
+Render's free tier may block SMTP ports, so emails go out through Brevo's HTTPS API (free: 300 emails/day).
+
+1. Sign up at [brevo.com](https://www.brevo.com) → **Senders, Domains & Dedicated IPs → Senders → Add a sender**
+   (e.g. your Gmail address) and click the confirmation link Brevo emails you.
+2. **SMTP & API → API keys → Generate a new API key**.
+3. Render → service → **Environment** → set:
+   | Variable | Value |
+   |---|---|
+   | `EMAIL_BACKEND` | `brevo` (already set by `render.yaml`) |
+   | `BREVO_API_KEY` | the key from step 2 |
+   | `EMAIL_FROM` | `InsightBI <the-sender-you-verified@gmail.com>` |
+   | `FRONTEND_URL` | your Vercel URL, e.g. `https://insight-bi.vercel.app` (links in emails point here) |
+4. Register a test account on the live site; the email should arrive within a minute (check spam the first time).
+
+If `EMAIL_BACKEND` is left as `console` in production, the backend logs a warning at startup: verification emails would only be
+printed to the Render log.
+
 ## Checklist after deploying
 - [ ] The login page shows "Waking up the server…" on first load, then the form
 - [ ] **Try the demo** logs in to *Addis Retail PLC (demo)*
+- [ ] Registering with email sends a confirmation link; logging in before clicking it is refused
 - [ ] Ask: "Which branch had the highest revenue in October 2026?" returns Bole in about 1 s
 - [ ] Insights and Forecast pages load
 - [ ] As the demo user, uploading or deleting datasets is not possible

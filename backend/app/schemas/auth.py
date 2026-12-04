@@ -18,6 +18,24 @@ class TokenResponse(BaseModel):
     expires_in: int  # seconds
 
 
+class RegisterResponse(BaseModel):
+    email: EmailStr
+    verification_required: bool = True
+    message: str
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=2048)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 class GoogleSignInRequest(BaseModel):
     credential: str = Field(min_length=20, max_length=4096, description="ID token from Google's button")
 

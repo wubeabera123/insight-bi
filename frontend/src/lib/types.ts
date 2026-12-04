@@ -27,6 +27,12 @@ export interface TokenResponse {
   expires_in: number;
 }
 
+export interface RegisterResponse {
+  email: string;
+  verification_required: boolean;
+  message: string;
+}
+
 export interface GoogleTokenResponse extends TokenResponse {
   is_new_user: boolean;
 }

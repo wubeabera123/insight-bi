@@ -35,6 +35,15 @@ services:
         sync: false # optional; leave empty to hide "Continue with Google"
       - key: DEMO_PASSWORD
         sync: false # demo account password; also set on Vercel as NEXT_PUBLIC_DEMO_PASSWORD
+      # Email verification links (Brevo's HTTPS API: free hosts often block SMTP ports)
+      - key: EMAIL_BACKEND
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false # Brevo -> SMTP & API -> API keys
+      - key: EMAIL_FROM
+        sync: false # a sender verified in Brevo, e.g. "InsightBI <you@gmail.com>"
+      - key: FRONTEND_URL
+        sync: false # where links in emails point: your Vercel URL
       # Public-demo protection
       - key: AI_REQUESTS_PER_MINUTE
         value: "8"

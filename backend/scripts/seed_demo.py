@@ -9,6 +9,7 @@ or delete datasets, so the demo data stays intact.
 
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -40,7 +41,12 @@ def main() -> None:
 
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, full_name="Demo Visitor", hashed_password=hash_password(password))
+        user = User(
+            email=email,
+            full_name="Demo Visitor",
+            hashed_password=hash_password(password),
+            email_verified_at=datetime.now(UTC),
+        )
         db.add(user)
         db.flush()
         print(f"created demo user {email}")

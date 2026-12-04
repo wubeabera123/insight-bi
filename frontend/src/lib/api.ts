@@ -7,7 +7,8 @@ const ORG_KEY = "insightbi.org";
 export const LOGOUT_EVENT = "insightbi:logout";
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  /** Machine-readable reason when the backend sends one, e.g. "email_not_verified". */
+  constructor(message: string, public status: number, public code?: string) {
     super(message);
   }
 }
@@ -50,6 +51,7 @@ interface RequestOptions {
 function errorMessage(body: unknown, fallback: string): string {
   const detail = (body as { detail?: unknown })?.detail;
   if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && "message" in detail) return String((detail as { message: unknown }).message);
   if (Array.isArray(detail)) {
     // FastAPI validation errors: [{loc: [...], msg: "..."}]
     return detail
@@ -96,7 +98,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new ApiError(errorMessage(data, `Request failed (${response.status})`), response.status);
+    const detail = (data as { detail?: { code?: string } } | null)?.detail;
+    const code = detail && typeof detail === "object" ? detail.code : undefined;
+    throw new ApiError(errorMessage(data, `Request failed (${response.status})`), response.status, code);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

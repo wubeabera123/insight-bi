@@ -22,6 +22,19 @@ class Settings(BaseSettings):
     # Google sign-in (OAuth client of type "Web application"). Empty = disabled.
     google_client_id: str = ""
 
+    # Email (verification links). Backends: "console" (dev: print to the log),
+    # "brevo" (HTTPS API, works on hosts that block SMTP), "smtp" (e.g. Gmail app password).
+    email_backend: str = "console"
+    email_from: str = "InsightBI <no-reply@insightbi.app>"
+    brevo_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    # Where links in emails point (the frontend), e.g. https://insight-bi.vercel.app
+    frontend_url: str = "http://localhost:3100"
+    email_verification_hours: int = 24
+
     # LLM: any OpenAI-compatible API (Ollama, Groq, Gemini, OpenRouter...).
     llm_base_url: str = "http://host.docker.internal:11434/v1"  # Ollama on your machine
     llm_model: str = "qwen2.5-coder:7b"

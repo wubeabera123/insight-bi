@@ -45,3 +45,30 @@ def decode_access_token(token: str) -> uuid.UUID | None:
         return uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def create_email_token(user_id: uuid.UUID, email: str, hours: int) -> str:
+    """Signed, expiring token for the verification link. Its own `type`, so it can
+    never be used as a login token (and a login token can't verify an email)."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "iat": now,
+        "exp": now + timedelta(hours=hours),
+        "type": "verify_email",
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
+def decode_email_token(token: str) -> tuple[uuid.UUID, str] | None:
+    """Returns (user id, email) if the token is a valid, unexpired verification token."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+        if payload.get("type") != "verify_email":
+            return None
+        return uuid.UUID(payload["sub"]), str(payload["email"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
