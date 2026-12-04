@@ -1,7 +1,7 @@
-import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Logo } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 
 export function AuthCard({
@@ -19,11 +19,8 @@ export function AuthCard({
     <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
       <ThemeSwitcher className="absolute top-4 right-4 bg-surface shadow-sm" />
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center justify-center gap-2 text-lg font-semibold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-white">
-            <Sparkles className="size-4" aria-hidden />
-          </span>
-          InsightBI
+        <div className="mb-8 flex justify-center text-lg">
+          <Logo size={40} />
         </div>
         <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
           <h1 className="text-xl font-semibold">{title}</h1>

@@ -11,10 +11,6 @@ import { Alert, Button, Field } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-// Public demo account (a read-only "member"); shown only when configured at build time.
-const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
-const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
-
 export default function LoginPage() {
   const router = useRouter();
   const { login, token, ready } = useAuth();
@@ -55,16 +51,6 @@ export default function LoginPage() {
       footer={{ text: "No account yet?", linkText: "Create one", href: "/register" }}
     >
       <ServerStatus />
-      {DEMO_EMAIL && DEMO_PASSWORD && (
-        <div className="mb-4 rounded-lg border border-info-border bg-accent-soft p-3">
-          <p className="mb-2 text-sm text-info-text">
-            Just looking? Explore a sample Ethiopian retail company (11k orders) without signing up.
-          </p>
-          <Button type="button" className="w-full" loading={loading} onClick={() => signIn(DEMO_EMAIL, DEMO_PASSWORD)}>
-            Try the demo
-          </Button>
-        </div>
-      )}
       <GoogleSignIn />
       <form onSubmit={onSubmit} className="mt-4 space-y-4">
         {error && !unverified && <Alert>{error}</Alert>}

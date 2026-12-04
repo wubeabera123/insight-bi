@@ -1,9 +1,10 @@
 "use client";
 
-import { ChartSpline, Database, History, Lightbulb, LogOut, MessageSquareText, Sparkles } from "lucide-react";
+import { ChartSpline, Database, History, Lightbulb, LogOut, MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { Logo } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { useAuth } from "@/lib/auth";
 
@@ -21,11 +22,8 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-border bg-surface md:h-screen md:w-60 md:border-r md:border-b-0">
-      <div className="flex items-center gap-2 px-5 py-4 font-semibold">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-white">
-          <Sparkles className="size-4" aria-hidden />
-        </span>
-        InsightBI
+      <div className="flex items-center gap-2 px-5 py-4">
+        <Logo size={32} />
         {/* On small screens the sidebar is a top bar: theme + logout live here. */}
         <div className="ml-auto flex items-center gap-1 md:hidden">
           <ThemeSwitcher />

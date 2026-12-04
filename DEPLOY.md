@@ -27,8 +27,8 @@ Commit and push `main` to GitHub. Render and Vercel deploy from the repository.
    | `CORS_ORIGINS` | `https://example.com` for now (fixed in step 4) |
    | `LLM_API_KEY` | a **new** Groq key (create a separate key for production) |
    | `GOOGLE_CLIENT_ID` | your Google client ID, or empty to hide the Google button |
-   | `DEMO_PASSWORD` | any password of 8+ characters for the public demo account |
-3. **Apply**. The first deploy builds the image (~5 min), runs the migrations, and loads the demo data.
+   | `DEMO_PASSWORD` | optional: set it to create a sample-data account (`demo@insightbi.app`); leave empty to skip |
+3. **Apply**. The first deploy builds the image (~5 min) and runs the migrations (plus the sample-data account if `DEMO_PASSWORD` is set).
 4. Check `https://<your-service>.onrender.com/api/health`, which should return `{"status":"ok","database":"ok"}`.
 
 ## 3. Frontend: Vercel
@@ -38,8 +38,6 @@ Commit and push `main` to GitHub. Render and Vercel deploy from the repository.
    | Variable | Value |
    |---|---|
    | `NEXT_PUBLIC_API_URL` | `https://<your-service>.onrender.com` |
-   | `NEXT_PUBLIC_DEMO_EMAIL` | `demo@insightbi.app` |
-   | `NEXT_PUBLIC_DEMO_PASSWORD` | the same `DEMO_PASSWORD` as on Render |
 4. **Deploy** and copy the site URL, e.g. `https://insight-bi.vercel.app`.
 
 ## 4. Allow the site to call the API
@@ -51,7 +49,7 @@ While the OAuth consent screen is in *Testing* mode, only listed test users can 
 the basic email and profile scopes don't need Google verification.
 
 ## 6. Email verification (Brevo, free)
-New email/password accounts must confirm their address before they can log in. Google and demo accounts don't need this.
+New email/password accounts must confirm their address before they can log in. Google accounts don't need this.
 Render's free tier may block SMTP ports, so emails go out through Brevo's HTTPS API (free: 300 emails/day).
 
 1. Sign up at [brevo.com](https://www.brevo.com) → **Senders, Domains & Dedicated IPs → Senders → Add a sender**
@@ -71,11 +69,9 @@ printed to the Render log.
 
 ## Checklist after deploying
 - [ ] The login page shows "Waking up the server…" on first load, then the form
-- [ ] **Try the demo** logs in to *Addis Retail PLC (demo)*
 - [ ] Registering with email sends a confirmation link; logging in before clicking it is refused
 - [ ] Ask: "Which branch had the highest revenue in October 2026?" returns Bole in about 1 s
 - [ ] Insights and Forecast pages load
-- [ ] As the demo user, uploading or deleting datasets is not possible
 
 ## Demo protection (set in `render.yaml`)
 - `AI_REQUESTS_PER_MINUTE=8`, `AI_REQUESTS_PER_DAY=100` per user, so one visitor can't use up the Groq quota
