@@ -52,3 +52,21 @@ def test_unknown_backend_is_an_error(settings, monkeypatch):
     monkeypatch.setattr(settings, "email_backend", "pigeon")
     with pytest.raises(email.EmailError, match="Unknown EMAIL_BACKEND"):
         email.send_email("a@example.com", "s", "t", "h")
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("InsightBI <me@gmail.com>", ("InsightBI", "me@gmail.com")),
+        ("InsightBI me@gmail.com", ("InsightBI", "me@gmail.com")),  # brackets forgotten
+        ("me@gmail.com", ("InsightBI", "me@gmail.com")),
+        ("  Insight BI <me@gmail.com>  ", ("Insight BI", "me@gmail.com")),
+    ],
+)
+def test_sender_formats(value, expected):
+    assert email.parse_sender(value) == expected
+
+
+def test_sender_without_address_is_a_clear_error():
+    with pytest.raises(email.EmailError, match="no email address"):
+        email.parse_sender("InsightBI")

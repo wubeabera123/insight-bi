@@ -8,7 +8,7 @@
 import logging
 import smtplib
 from email.message import EmailMessage
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 
 import httpx
 
@@ -35,9 +35,24 @@ def send_email(to: str, subject: str, text: str, html: str) -> None:
         raise EmailError(f"Unknown EMAIL_BACKEND '{settings.email_backend}'")
 
 
-def _sender() -> tuple[str, str]:
-    name, address = parseaddr(get_settings().email_from)
+def parse_sender(value: str) -> tuple[str, str]:
+    """(name, address) from EMAIL_FROM. Accepts "Name <a@b.com>", "a@b.com", and the common
+    slip "Name a@b.com" (no angle brackets)."""
+    value = value.strip()
+    name, address = parseaddr(value)
+    # No brackets but spaces, e.g. "InsightBI wubeabera@gmail.com": parseaddr would glue the
+    # words into one bogus address ("InsightBIwubeabera@gmail.com"), so split them ourselves.
+    if "@" not in address or ("<" not in value and " " in value):
+        words = value.replace("<", " ").replace(">", " ").split()
+        address = next((w for w in words if "@" in w), "")
+        name = " ".join(w for w in words if "@" not in w)
+    if "@" not in address:
+        raise EmailError(f"EMAIL_FROM has no email address: {value!r} (use 'InsightBI <you@example.com>')")
     return name or "InsightBI", address
+
+
+def _sender() -> tuple[str, str]:
+    return parse_sender(get_settings().email_from)
 
 
 def _send_brevo(to: str, subject: str, text: str, html: str) -> None:
@@ -65,7 +80,7 @@ def _send_brevo(to: str, subject: str, text: str, html: str) -> None:
 def _send_smtp(to: str, subject: str, text: str, html: str) -> None:
     settings = get_settings()
     message = EmailMessage()
-    message["From"] = settings.email_from
+    message["From"] = formataddr(_sender())
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text)
