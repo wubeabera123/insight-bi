@@ -1,12 +1,14 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from app.models import Dataset
 from app.services.suggestions import suggest_for_dataset, suggest_questions
 
 
-def dataset(name, columns, rows=100):
+def dataset(name, columns, rows=100, uploaded_days_ago=0):
     return Dataset(id=uuid.uuid4(), name=name, table_name=name.lower(), schema_name="s",
-                   source_filename=f"{name}.csv", row_count=rows, columns=columns)
+                   source_filename=f"{name}.csv", row_count=rows, columns=columns,
+                   created_at=datetime.now(UTC) - timedelta(days=uploaded_days_ago))
 
 
 SALES = dataset("Sales", [
@@ -17,7 +19,7 @@ SALES = dataset("Sales", [
     {"name": "category", "original_name": "Category", "type": "text", "values": ["Groceries", "Electronics"]},
     {"name": "quantity", "original_name": "Quantity", "type": "integer", "min": 1, "max": 10},
     {"name": "total_etb", "original_name": "Total (ETB)", "type": "number", "min": 85, "max": 37000},
-], rows=11044)
+], rows=11044, uploaded_days_ago=5)
 
 EMPLOYEES = dataset("Employees", [
     {"name": "employee_id", "original_name": "Employee ID", "type": "text", "examples": ["EMP-0001"]},
@@ -51,12 +53,29 @@ def test_ids_are_never_used_as_measures_or_groups():
     assert "order id" not in joined and "employee id" not in joined
 
 
-def test_mixed_datasets_biggest_first_at_most_six_no_duplicates():
-    result = suggest_questions([EMPLOYEES, SALES])
+def test_mixed_datasets_newest_first_at_most_six():
+    result = suggest_questions([SALES, EMPLOYEES])  # Employees uploaded after Sales
     assert len(result) <= 6
-    assert result[0].dataset == "Sales"  # the biggest dataset leads
+    assert result[0].dataset == "Employees"  # the newest upload leads
     assert {s.dataset for s in result} == {"Sales", "Employees"}  # both are represented
-    assert len({s.question for s in result}) == len(result)
+    assert all(s.dataset_id in (SALES.id, EMPLOYEES.id) for s in result)
+
+
+def test_second_file_with_same_columns_gets_its_own_suggestions():
+    # The bug report: a new sales file with the same columns produced the SAME question text,
+    # which was de-duplicated away, so the new file never appeared.
+    new_sales = dataset("New Sales", SALES.columns, rows=1500, uploaded_days_ago=0)
+    result = suggest_questions([SALES, new_sales])
+    assert result[0].dataset == "New Sales"
+    shared = "What was the total per month in 2026?"
+    assert {s.dataset_id for s in result if s.question == shared} == {SALES.id, new_sales.id}
+
+
+def test_single_dataset_is_not_limited_to_its_share():
+    # Alone, a dataset gets every suggestion it has (up to 6), not just the 3-per-dataset share.
+    expected = min(6, len(suggest_for_dataset(EMPLOYEES)))
+    assert expected > 3
+    assert len(suggest_questions([EMPLOYEES])) == expected
 
 
 def test_no_datasets_means_no_suggestions():

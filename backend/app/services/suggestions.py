@@ -7,6 +7,7 @@ data can do.
 """
 
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -14,7 +15,7 @@ from typing import Any
 from app.models import Dataset
 
 MAX_SUGGESTIONS = 6
-PER_DATASET = 4
+PER_DATASET = 3  # when showing all datasets, so several of them get a turn
 
 SUM_WORDS = re.compile(r"(total|revenue|amount|sales|income|cost|spend|profit|value)", re.I)
 AVG_WORDS = re.compile(r"(salary|wage|price|rating|score|age|rate|duration|days)", re.I)
@@ -26,6 +27,7 @@ ID_LIKE = re.compile(r"(^id$|_id$|^id_|code$|number$|^no$)", re.I)
 class Suggestion:
     question: str
     dataset: str
+    dataset_id: uuid.UUID  # clicking it asks about THIS table only (two sales files can share questions)
 
 
 def _label(column: dict[str, Any]) -> str:
@@ -128,16 +130,23 @@ def suggest_for_dataset(dataset: Dataset) -> list[str]:
 
 
 def suggest_questions(datasets: list[Dataset]) -> list[Suggestion]:
-    """Up to 6 suggestions: the biggest dataset first, then a few from the others."""
-    ranked = sorted(datasets, key=lambda d: d.row_count, reverse=True)
+    """Up to 6 suggestions, newest upload first (that's usually what the user wants to explore).
+
+    With one dataset, all 6 come from it. With several, each gets up to 3 in turn. The same
+    question for two datasets (e.g. two sales files) is kept once per dataset, because each
+    suggestion is answered from its own table.
+    """
+    ranked = sorted(datasets, key=lambda d: d.created_at.timestamp() if d.created_at else 0, reverse=True)
     per_dataset = [(d, suggest_for_dataset(d)) for d in ranked]
+    first_pass = MAX_SUGGESTIONS if len(ranked) == 1 else PER_DATASET
     result: list[Suggestion] = []
-    # take up to PER_DATASET from each dataset in turn, biggest first
-    for limit in (PER_DATASET, MAX_SUGGESTIONS):
+    seen: set[tuple[uuid.UUID, str]] = set()
+    for limit in (first_pass, MAX_SUGGESTIONS):  # second pass fills any free slots
         for d, questions in per_dataset:
             for q in questions[:limit]:
                 if len(result) >= MAX_SUGGESTIONS:
                     return result
-                if all(s.question != q for s in result):
-                    result.append(Suggestion(q, d.name))
+                if (d.id, q) not in seen:
+                    seen.add((d.id, q))
+                    result.append(Suggestion(q, d.name, d.id))
     return result

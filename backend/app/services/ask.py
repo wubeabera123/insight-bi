@@ -46,14 +46,11 @@ class AskResult:
     model: str = ""
 
 
-def _load_datasets(db: Session, membership: Membership) -> list[Dataset]:
-    datasets = list(
-        db.scalars(
-            select(Dataset)
-            .where(Dataset.organization_id == membership.organization_id)
-            .order_by(Dataset.created_at)
-        )
-    )
+def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
+    query = select(Dataset).where(Dataset.organization_id == membership.organization_id)
+    if dataset_id is not None:  # scoped question: only this table is described AND allowed
+        query = query.where(Dataset.id == dataset_id)
+    datasets = list(db.scalars(query.order_by(Dataset.created_at)))
     if not datasets:
         raise NoDatasetsError()
 
@@ -76,12 +73,13 @@ def ask_question(
     llm: LLMClient | None = None,
     today: date | None = None,  # evaluations pin this so "last month" is reproducible
     log: bool = True,  # evaluations don't write to the organization's history
+    dataset_id: uuid.UUID | None = None,  # answer only from this dataset
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
     started = time.perf_counter()
 
-    datasets = _load_datasets(db, membership)
+    datasets = _load_datasets(db, membership, dataset_id)
     allowed_tables = {d.table_name for d in datasets}
     messages = prompts.sql_messages(build_schema_context(datasets), question, today or date.today())
     result = AskResult(question=question, status="failed", model=llm.model)

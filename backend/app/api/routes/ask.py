@@ -25,19 +25,30 @@ router = APIRouter(prefix="/ask", tags=["ask"])
 def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskResponse:
     """Ask a business question in plain English; get SQL, results and an explanation."""
     try:
-        result = ask_question(db, membership, data.question.strip(), explain=data.explain)
+        result = ask_question(
+            db, membership, data.question.strip(), explain=data.explain, dataset_id=data.dataset_id
+        )
     except NoDatasetsError:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Upload a dataset before asking questions")
+        detail = "Dataset not found" if data.dataset_id else "Upload a dataset before asking questions"
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail)
     except LLMError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     return AskResponse(**asdict(result))
 
 
 @router.get("/suggestions", response_model=list[SuggestionOut])
-def suggestions(db: DbSession, membership: CurrentMembership) -> list[SuggestionOut]:
-    """Example questions built from your own datasets' columns and values (no AI call)."""
-    datasets = list(db.scalars(select(Dataset).where(Dataset.organization_id == membership.organization_id)))
-    return [SuggestionOut(question=s.question, dataset=s.dataset) for s in suggest_questions(datasets)]
+def suggestions(
+    db: DbSession, membership: CurrentMembership, dataset_id: uuid.UUID | None = None
+) -> list[SuggestionOut]:
+    """Example questions built from your own datasets' columns and values (no AI call).
+    Pass `dataset_id` for suggestions about one dataset only."""
+    query = select(Dataset).where(Dataset.organization_id == membership.organization_id)
+    if dataset_id is not None:
+        query = query.where(Dataset.id == dataset_id)
+    return [
+        SuggestionOut(question=s.question, dataset=s.dataset, dataset_id=s.dataset_id)
+        for s in suggest_questions(list(db.scalars(query)))
+    ]
 
 
 @router.get("/history", response_model=list[QueryLogOut])

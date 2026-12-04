@@ -114,27 +114,35 @@ function ResultView({ result }: { result: AskResponse }) {
 function AskPageContent() {
   const searchParams = useSearchParams();
   const [question, setQuestion] = useState(searchParams.get("q") ?? "");
+  // Which dataset to ask about: "" = all of them. Opened from the Datasets page as /ask?dataset=<id>.
+  const [scope, setScope] = useState(searchParams.get("dataset") ?? "");
   const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
+  const newestFirst = [...(datasets.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const scopeDataset = newestFirst.find((d) => d.id === scope);
+  const activeScope = scopeDataset ? scope : ""; // ignore an id that isn't (or is no longer) ours
+
   // Built from the uploaded data's own columns and values; refreshes when datasets change.
   const datasetKey = datasets.data?.map((d) => d.id).join(",") ?? "";
   const suggestions = useQuery({
-    queryKey: ["suggestions", datasetKey],
-    queryFn: () => api<Suggestion[]>("/ask/suggestions"),
+    queryKey: ["suggestions", datasetKey, activeScope],
+    queryFn: () => api<Suggestion[]>(`/ask/suggestions${activeScope ? `?dataset_id=${activeScope}` : ""}`),
     enabled: !!datasets.data?.length,
     staleTime: Infinity,
   });
-  const multipleDatasets = new Set(suggestions.data?.map((s) => s.dataset)).size > 1;
+  const multipleDatasets = new Set(suggestions.data?.map((s) => s.dataset_id)).size > 1;
 
   const ask = useMutation({
-    mutationFn: (q: string) => api<AskResponse>("/ask", { json: { question: q, explain: false } }),
+    mutationFn: ({ q, datasetId }: { q: string; datasetId: string | null }) =>
+      api<AskResponse>("/ask", { json: { question: q, explain: false, dataset_id: datasetId } }),
   });
   const elapsed = useElapsedSeconds(ask.isPending);
 
-  function submit(q: string) {
+  /** Typed questions use the selected dataset; a suggestion always uses its own dataset. */
+  function submit(q: string, datasetId: string | null = activeScope || null) {
     const trimmed = q.trim();
     if (trimmed.length < 3 || ask.isPending) return;
     setQuestion(trimmed);
-    ask.mutate(trimmed);
+    ask.mutate({ q: trimmed, datasetId });
   }
 
   const noData = datasets.data && datasets.data.length === 0;
@@ -148,6 +156,26 @@ function AskPageContent() {
           <Alert kind="info">
             You have no datasets yet. <Link href="/datasets" className="font-medium underline">Upload a CSV or Excel file</Link> first.
           </Alert>
+        </div>
+      )}
+
+      {newestFirst.length > 1 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Dataset to ask about">
+          <span className="text-xs text-text-muted">Ask about:</span>
+          {[{ id: "", name: "All datasets" }, ...newestFirst].map((d) => (
+            <button
+              key={d.id || "all"}
+              type="button"
+              role="radio"
+              aria-checked={activeScope === d.id}
+              onClick={() => setScope(d.id)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                activeScope === d.id ? "border-accent bg-accent-soft text-accent" : "border-border text-text-secondary hover:text-text"
+              }`}
+            >
+              {d.name}
+            </button>
+          ))}
         </div>
       )}
 
@@ -172,7 +200,11 @@ function AskPageContent() {
                 submit(question);
               }
             }}
-            placeholder={`e.g. ${suggestions.data?.[0]?.question ?? "Which product sold the most last month?"}`}
+            placeholder={
+              scopeDataset
+                ? `Ask about "${scopeDataset.name}", e.g. ${suggestions.data?.[0]?.question ?? ""}`
+                : `e.g. ${suggestions.data?.[0]?.question ?? "Which product sold the most last month?"}`
+            }
             className="min-h-12 flex-1 resize-none bg-transparent px-1 text-sm outline-none"
           />
           <Button type="submit" loading={ask.isPending} disabled={question.trim().length < 3 || !!noData}>
@@ -183,15 +215,16 @@ function AskPageContent() {
 
       {suggestions.data && suggestions.data.length > 0 && (
         <div className="mb-8">
-          <p className="mb-2 text-xs text-text-muted">Suggested from your data</p>
+          <p className="mb-2 text-xs text-text-muted">
+            {scopeDataset ? `Suggested for "${scopeDataset.name}"` : "Suggested from your data"}
+          </p>
           <div className="flex flex-wrap gap-2">
             {suggestions.data.map((s) => (
               <button
-                key={s.question}
+                key={`${s.dataset_id}:${s.question}`}
                 type="button"
-                title={`Based on the "${s.dataset}" dataset`}
                 disabled={ask.isPending}
-                onClick={() => submit(s.question)}
+                onClick={() => submit(s.question, s.dataset_id)}
                 className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
               >
                 {s.question}

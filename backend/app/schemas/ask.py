@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500, examples=["Which branch had the highest revenue last month?"])
+    dataset_id: uuid.UUID | None = Field(default=None, description="Answer only from this dataset (default: all of them)")
     explain: bool = Field(default=True, description="Also ask the AI for a plain-language summary")
 
 
@@ -49,3 +50,4 @@ class ExplainResponse(BaseModel):
 class SuggestionOut(BaseModel):
     question: str
     dataset: str
+    dataset_id: uuid.UUID

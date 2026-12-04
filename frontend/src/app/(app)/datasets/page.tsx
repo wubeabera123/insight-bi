@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, Trash2, Upload } from "lucide-react";
+import { FileSpreadsheet, MessageSquareText, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
@@ -137,7 +137,13 @@ export default function DatasetsPage() {
                   <td className="px-4 py-3 text-right tabular-nums">{formatNumber(d.row_count)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{d.columns.length}</td>
                   <td className="px-4 py-3 whitespace-nowrap text-text-secondary">{formatDate(d.created_at)}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <Link
+                      href={`/ask?dataset=${d.id}`}
+                      className="mr-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
+                    >
+                      <MessageSquareText className="size-4" aria-hidden /> Ask
+                    </Link>
                     {canManage && (
                       <Button
                         variant="ghost"

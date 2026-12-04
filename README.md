@@ -63,6 +63,8 @@ Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest
 (money, averages like salary or rating, categories, status, dates), the exact category values and the latest complete
 month, e.g. *"Which department had the highest average monthly salary?"* for an HR file. All 16 generated for the three
 sample datasets were answered successfully by the AI.
+With several datasets, an **"Ask about"** selector (or the **Ask** button on the Datasets page) scopes both the
+suggestions and the answer to one table, so two similar files (e.g. two sales exports) are never mixed up.
 
 ## Google sign-in (optional)
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**

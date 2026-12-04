@@ -90,6 +90,7 @@ export interface AskResponse {
 export interface Suggestion {
   question: string;
   dataset: string; // which dataset the question is about
+  dataset_id: string; // clicking it asks about this table only
 }
 
 export interface QueryLog {
