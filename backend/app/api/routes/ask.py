@@ -8,14 +8,15 @@ from sqlalchemy import select
 from app.ai.executor import QueryExecutionError
 from app.ai.llm import LLMError
 from app.api.deps import AIMembership, CurrentMembership, DbSession
-from app.models import QueryLog
-from app.schemas.ask import AskRequest, AskResponse, ExplainResponse, QueryLogOut
+from app.models import Dataset, QueryLog
+from app.schemas.ask import AskRequest, AskResponse, ExplainResponse, QueryLogOut, SuggestionOut
 from app.services.ask import (
     NoDatasetsError,
     QueryLogNotFound,
     ask_question,
     explain_logged_query,
 )
+from app.services.suggestions import suggest_questions
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
@@ -30,6 +31,13 @@ def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskRespons
     except LLMError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     return AskResponse(**asdict(result))
+
+
+@router.get("/suggestions", response_model=list[SuggestionOut])
+def suggestions(db: DbSession, membership: CurrentMembership) -> list[SuggestionOut]:
+    """Example questions built from your own datasets' columns and values (no AI call)."""
+    datasets = list(db.scalars(select(Dataset).where(Dataset.organization_id == membership.organization_id)))
+    return [SuggestionOut(question=s.question, dataset=s.dataset) for s in suggest_questions(datasets)]
 
 
 @router.get("/history", response_model=list[QueryLogOut])

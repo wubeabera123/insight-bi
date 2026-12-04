@@ -44,3 +44,8 @@ class QueryLogOut(BaseModel):
 
 class ExplainResponse(BaseModel):
     explanation: str | None
+
+
+class SuggestionOut(BaseModel):
+    question: str
+    dataset: str

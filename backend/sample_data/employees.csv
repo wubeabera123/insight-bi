@@ -1,0 +1,251 @@
+Employee ID,Full Name,Gender,Department,Job Title,Branch,Hire Date,Monthly Salary (ETB),Performance Rating,Leave Days Taken,Status
+EMP-0001,Biruk Mekonnen,Female,IT,Developer,Dire Dawa,2023-04-20,35300,3,2,Active
+EMP-0002,Yared Haile,Female,Sales,Sales Representative,Bahir Dar,2017-01-06,28800,4,1,Resigned
+EMP-0003,Kebede Tesfaye,Female,Operations,Operations Officer,Hawassa,2018-06-24,20500,3,17,Active
+EMP-0004,Biruk Assefa,Female,Operations,Operations Officer,Hawassa,2022-07-10,20700,4,15,Active
+EMP-0005,Meron Bekele,Female,Operations,Operations Officer,Adama,2019-07-10,21800,4,7,Active
+EMP-0006,Kebede Desta,Female,Finance,Accountant,Addis Ababa HQ,2021-07-20,34900,3,24,Active
+EMP-0007,Tsion Desta,Male,IT,IT Manager,Addis Ababa HQ,2020-09-23,79100,3,15,Active
+EMP-0008,Getachew Negash,Female,Operations,Operations Officer,Addis Ababa HQ,2025-06-02,17300,4,20,Active
+EMP-0009,Hirut Mekonnen,Female,Operations,Operations Officer,Dire Dawa,2020-12-30,20300,3,19,Active
+EMP-0010,Mulugeta Tesfaye,Male,Finance,Accountant,Addis Ababa HQ,2024-08-12,28700,3,17,Active
+EMP-0011,Rahel Mekonnen,Male,IT,Developer,Dire Dawa,2020-10-29,44400,3,5,Active
+EMP-0012,Hana Bekele,Female,Human Resources,HR Officer,Addis Ababa HQ,2016-02-19,31700,3,19,Active
+EMP-0013,Zewditu Negash,Female,Operations,Operations Manager,Hawassa,2023-09-29,44400,4,21,Active
+EMP-0014,Mulugeta Tadesse,Female,Operations,Operations Officer,Addis Ababa HQ,2020-06-22,21000,3,5,Active
+EMP-0015,Biruk Mekonnen,Female,Finance,Accountant,Addis Ababa HQ,2017-02-23,32600,3,12,Active
+EMP-0016,Biruk Wolde,Male,Human Resources,HR Officer,Hawassa,2019-11-23,29700,3,4,Active
+EMP-0017,Tigist Tadesse,Female,Finance,Accountant,Dire Dawa,2018-12-20,34500,3,4,Active
+EMP-0018,Bekele Kassa,Male,Operations,Warehouse Supervisor,Hawassa,2024-07-02,28100,5,11,Active
+EMP-0019,Yonas Alemu,Female,Operations,Operations Officer,Adama,2024-09-26,19200,4,7,Active
+EMP-0020,Hana Wolde,Male,Human Resources,HR Officer,Addis Ababa HQ,2024-03-13,23500,4,11,Resigned
+EMP-0021,Genet Haile,Female,Sales,Sales Manager,Hawassa,2019-12-02,61000,3,15,Active
+EMP-0022,Meron Negash,Female,Operations,Warehouse Supervisor,Adama,2025-06-04,24600,2,12,Active
+EMP-0023,Zewditu Mekonnen,Female,Operations,Warehouse Supervisor,Adama,2021-05-12,32800,5,12,Active
+EMP-0024,Dawit Tadesse,Female,Sales,Account Manager,Hawassa,2016-12-13,43300,3,20,Active
+EMP-0025,Tsion Assefa,Female,Human Resources,Recruiter,Addis Ababa HQ,2021-04-26,41900,4,23,Active
+EMP-0026,Fikadu Tadesse,Male,Operations,Operations Officer,Addis Ababa HQ,2017-07-24,22700,3,24,Active
+EMP-0027,Saba Mekonnen,Male,Operations,Operations Officer,Bahir Dar,2020-09-12,22800,4,16,Resigned
+EMP-0028,Tigist Tadesse,Male,Sales,Account Manager,Adama,2021-08-16,34200,4,24,Active
+EMP-0029,Almaz Mekonnen,Male,Operations,Operations Officer,Adama,2021-04-23,21500,2,17,Active
+EMP-0030,Tsion Tadesse,Female,Finance,Accountant,Addis Ababa HQ,2016-06-21,38800,4,16,Active
+EMP-0031,Selam Assefa,Female,Operations,Operations Officer,Bahir Dar,2019-02-09,22000,4,8,Active
+EMP-0032,Biruk Tesfaye,Male,Customer Service,Support Specialist,Addis Ababa HQ,2018-04-09,29300,4,13,Active
+EMP-0033,Getachew Negash,Male,Finance,Accountant,Addis Ababa HQ,2024-10-16,27500,5,14,Active
+EMP-0034,Hirut Alemu,Female,IT,IT Manager,Bahir Dar,2020-06-19,94500,5,12,Active
+EMP-0035,Liya Assefa,Male,IT,Developer,Addis Ababa HQ,2019-07-28,39200,1,10,Active
+EMP-0036,Genet Haile,Female,Sales,Sales Representative,Addis Ababa HQ,2016-09-20,26500,2,24,Active
+EMP-0037,Hana Tesfaye,Female,Human Resources,Recruiter,Hawassa,2025-03-11,36000,3,15,Active
+EMP-0038,Bekele Bekele,Female,Operations,Operations Officer,Bahir Dar,2016-08-23,25000,4,2,Active
+EMP-0039,Liya Assefa,Male,Operations,Operations Officer,Dire Dawa,2018-12-19,23900,3,4,Active
+EMP-0040,Eden Alemu,Male,Finance,Senior Accountant,Bahir Dar,2017-03-24,57300,3,6,Active
+EMP-0041,Hana Tadesse,Female,IT,Developer,Addis Ababa HQ,2017-12-29,42300,3,6,Active
+EMP-0042,Rahel Negash,Male,Sales,Sales Representative,Hawassa,2021-01-05,23900,5,16,Active
+EMP-0043,Getachew Kassa,Female,IT,Developer,Addis Ababa HQ,2018-07-29,42400,3,1,Active
+EMP-0044,Eden Tadesse,Female,Customer Service,Call Center Agent,Bahir Dar,2023-01-05,17600,3,16,Active
+EMP-0045,Eden Girma,Male,Operations,Operations Officer,Addis Ababa HQ,2018-09-19,23300,3,10,Resigned
+EMP-0046,Fikadu Mekonnen,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2018-09-28,16900,3,15,Active
+EMP-0047,Hana Haile,Female,IT,Developer,Addis Ababa HQ,2018-10-13,43600,2,0,Resigned
+EMP-0048,Dawit Negash,Male,IT,Developer,Adama,2016-12-12,46200,4,15,Active
+EMP-0049,Getachew Assefa,Male,Human Resources,Recruiter,Adama,2023-03-19,35900,4,4,Active
+EMP-0050,Hirut Desta,Female,Customer Service,Support Specialist,Addis Ababa HQ,2022-05-17,26400,2,20,Active
+EMP-0051,Abebe Negash,Female,Sales,Sales Representative,Hawassa,2025-05-16,22800,1,2,Resigned
+EMP-0052,Saba Kassa,Male,Operations,Operations Officer,Addis Ababa HQ,2022-01-01,19000,2,8,Active
+EMP-0053,Selam Tesfaye,Female,IT,System Administrator,Hawassa,2018-08-03,66500,4,24,Active
+EMP-0054,Hana Negash,Male,Finance,Accountant,Bahir Dar,2018-03-23,32300,3,15,Active
+EMP-0055,Selam Bekele,Male,Finance,Accountant,Hawassa,2023-07-15,28400,3,3,Active
+EMP-0056,Abebe Bekele,Male,Customer Service,Call Center Agent,Addis Ababa HQ,2019-06-30,20100,3,14,Active
+EMP-0057,Saba Assefa,Male,Customer Service,Call Center Agent,Dire Dawa,2018-05-13,17200,3,20,Resigned
+EMP-0058,Selam Tesfaye,Female,Sales,Account Manager,Addis Ababa HQ,2023-11-20,33900,5,21,Active
+EMP-0059,Biruk Mekonnen,Female,Sales,Sales Representative,Addis Ababa HQ,2017-07-30,27700,3,12,Active
+EMP-0060,Hana Mekonnen,Female,Finance,Finance Manager,Addis Ababa HQ,2023-12-30,57700,5,18,Active
+EMP-0061,Biruk Tadesse,Male,Finance,Finance Manager,Bahir Dar,2024-06-22,60300,3,8,Resigned
+EMP-0062,Abebe Negash,Male,Sales,Sales Representative,Dire Dawa,2024-09-01,22900,5,17,Active
+EMP-0063,Dawit Negash,Male,Human Resources,HR Officer,Hawassa,2024-03-18,25500,5,17,Active
+EMP-0064,Saba Negash,Male,Finance,Accountant,Addis Ababa HQ,2019-11-08,32500,3,15,Active
+EMP-0065,Tigist Wolde,Female,Sales,Sales Representative,Hawassa,2017-11-16,28800,3,24,Resigned
+EMP-0066,Tsion Haile,Male,Sales,Sales Representative,Addis Ababa HQ,2018-02-27,26400,3,18,Active
+EMP-0067,Tigist Alemu,Male,Human Resources,HR Officer,Addis Ababa HQ,2025-10-06,24400,4,15,Active
+EMP-0068,Fikadu Haile,Male,IT,IT Manager,Dire Dawa,2017-05-30,98000,3,20,Active
+EMP-0069,Dawit Tadesse,Male,Sales,Sales Manager,Bahir Dar,2025-07-08,51200,5,15,Active
+EMP-0070,Tigist Wolde,Male,Customer Service,Call Center Agent,Addis Ababa HQ,2016-10-26,19100,2,4,Active
+EMP-0071,Zewditu Wolde,Female,Human Resources,HR Manager,Hawassa,2017-03-22,70800,2,4,Active
+EMP-0072,Zewditu Bekele,Male,IT,System Administrator,Bahir Dar,2023-03-28,58800,2,2,Active
+EMP-0073,Yonas Tadesse,Female,IT,IT Manager,Hawassa,2018-02-24,90800,5,8,Active
+EMP-0074,Genet Tadesse,Male,Customer Service,Call Center Agent,Bahir Dar,2018-09-19,18600,3,0,Active
+EMP-0075,Hirut Tesfaye,Male,Human Resources,Recruiter,Addis Ababa HQ,2023-04-04,38000,2,10,Active
+EMP-0076,Saba Assefa,Female,Operations,Operations Officer,Addis Ababa HQ,2020-06-11,20200,5,9,Active
+EMP-0077,Kebede Haile,Male,Operations,Operations Officer,Bahir Dar,2021-03-20,19900,5,15,Active
+EMP-0078,Fikadu Tadesse,Female,Sales,Sales Representative,Addis Ababa HQ,2022-09-02,23000,4,5,Active
+EMP-0079,Eden Mekonnen,Female,Sales,Account Manager,Addis Ababa HQ,2019-07-10,40800,5,23,Active
+EMP-0080,Liya Wolde,Female,Sales,Sales Representative,Addis Ababa HQ,2024-02-19,23300,2,2,Active
+EMP-0081,Mulugeta Mekonnen,Male,Sales,Sales Manager,Adama,2017-05-21,60100,3,1,Active
+EMP-0082,Meron Kassa,Male,Operations,Operations Officer,Addis Ababa HQ,2022-01-27,22300,3,20,Active
+EMP-0083,Almaz Bekele,Female,Operations,Operations Officer,Adama,2016-05-22,23500,5,10,Active
+EMP-0084,Getachew Mekonnen,Male,Sales,Sales Representative,Addis Ababa HQ,2022-12-02,22400,4,19,Active
+EMP-0085,Selam Kassa,Male,Customer Service,Call Center Agent,Dire Dawa,2016-09-24,17700,3,8,Active
+EMP-0086,Saba Bekele,Female,Customer Service,Support Specialist,Bahir Dar,2017-06-27,30300,3,10,Active
+EMP-0087,Eden Alemu,Male,Sales,Account Manager,Addis Ababa HQ,2022-09-06,32900,2,17,Active
+EMP-0088,Hana Desta,Female,Sales,Sales Representative,Addis Ababa HQ,2020-10-13,28000,3,22,Active
+EMP-0089,Hirut Alemu,Female,Customer Service,Call Center Agent,Adama,2017-06-28,18900,3,8,Active
+EMP-0090,Eden Alemu,Female,Operations,Operations Officer,Addis Ababa HQ,2024-04-11,18500,5,18,Active
+EMP-0091,Genet Negash,Female,Human Resources,HR Officer,Bahir Dar,2018-10-27,32800,5,3,Active
+EMP-0092,Almaz Bekele,Female,Finance,Senior Accountant,Addis Ababa HQ,2018-08-04,54200,3,18,Active
+EMP-0093,Hana Negash,Female,Human Resources,HR Officer,Addis Ababa HQ,2021-09-30,29800,4,19,Active
+EMP-0094,Hana Tadesse,Female,Sales,Sales Representative,Adama,2019-10-24,24800,4,13,Active
+EMP-0095,Selam Assefa,Male,Operations,Operations Officer,Addis Ababa HQ,2019-07-02,20100,2,12,Resigned
+EMP-0096,Getachew Bekele,Male,Operations,Operations Officer,Dire Dawa,2021-12-27,19000,4,13,Active
+EMP-0097,Abebe Mekonnen,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2022-05-09,18400,3,0,Active
+EMP-0098,Meron Wolde,Female,Sales,Sales Representative,Addis Ababa HQ,2017-04-10,30200,2,4,Active
+EMP-0099,Saba Assefa,Female,Operations,Warehouse Supervisor,Addis Ababa HQ,2016-12-30,34400,3,16,Active
+EMP-0100,Fikadu Bekele,Female,Human Resources,HR Officer,Adama,2020-04-20,28700,2,15,Active
+EMP-0101,Yonas Kassa,Female,IT,Developer,Bahir Dar,2023-02-19,38100,4,19,Active
+EMP-0102,Almaz Tesfaye,Female,Sales,Account Manager,Addis Ababa HQ,2025-04-19,33300,2,7,Active
+EMP-0103,Hirut Tadesse,Male,Customer Service,Support Specialist,Addis Ababa HQ,2018-02-27,24900,4,17,Active
+EMP-0104,Rahel Tesfaye,Male,Customer Service,Support Specialist,Addis Ababa HQ,2023-04-12,23700,3,0,Active
+EMP-0105,Samuel Girma,Male,Finance,Finance Manager,Addis Ababa HQ,2021-03-20,65200,2,11,Active
+EMP-0106,Almaz Negash,Female,Sales,Sales Representative,Addis Ababa HQ,2020-12-15,26000,4,24,Active
+EMP-0107,Dawit Tadesse,Female,Operations,Operations Officer,Dire Dawa,2024-06-07,19400,4,3,Active
+EMP-0108,Eden Negash,Female,Human Resources,HR Manager,Addis Ababa HQ,2021-07-07,56100,3,24,Active
+EMP-0109,Dawit Bekele,Male,IT,Developer,Addis Ababa HQ,2022-11-18,37500,3,16,Active
+EMP-0110,Hana Negash,Male,IT,Developer,Dire Dawa,2018-03-25,41300,3,8,Active
+EMP-0111,Samuel Assefa,Female,Finance,Accountant,Addis Ababa HQ,2023-02-19,33400,3,12,Active
+EMP-0112,Meron Mekonnen,Female,Operations,Operations Officer,Addis Ababa HQ,2020-03-19,23700,3,23,Active
+EMP-0113,Yared Negash,Male,Customer Service,Call Center Agent,Adama,2021-10-14,16500,4,7,Active
+EMP-0114,Almaz Girma,Male,Human Resources,HR Officer,Addis Ababa HQ,2020-11-05,27900,4,0,Active
+EMP-0115,Genet Tesfaye,Male,Finance,Accountant,Hawassa,2019-05-29,31600,3,19,Active
+EMP-0116,Dawit Wolde,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2016-02-27,21600,3,21,Active
+EMP-0117,Tsion Mekonnen,Male,Operations,Operations Officer,Bahir Dar,2018-12-18,24400,3,15,Resigned
+EMP-0118,Eden Alemu,Female,IT,System Administrator,Addis Ababa HQ,2016-06-29,60800,4,0,Resigned
+EMP-0119,Yonas Negash,Male,Operations,Operations Officer,Adama,2018-03-18,21100,3,9,Active
+EMP-0120,Abebe Tesfaye,Male,Finance,Accountant,Adama,2024-02-14,32100,3,23,Active
+EMP-0121,Biruk Mekonnen,Male,Operations,Operations Officer,Bahir Dar,2017-03-07,22100,3,17,Active
+EMP-0122,Fikadu Haile,Female,Operations,Operations Officer,Addis Ababa HQ,2021-11-13,22700,5,23,Active
+EMP-0123,Yonas Alemu,Male,Human Resources,HR Officer,Dire Dawa,2019-08-31,27400,4,22,Active
+EMP-0124,Getachew Tadesse,Female,Customer Service,Support Specialist,Addis Ababa HQ,2022-01-05,24800,4,18,Active
+EMP-0125,Eden Girma,Female,Customer Service,Support Specialist,Addis Ababa HQ,2020-05-22,26600,2,5,Resigned
+EMP-0126,Zewditu Negash,Female,IT,Developer,Bahir Dar,2016-04-27,41800,4,2,Active
+EMP-0127,Hirut Haile,Male,Customer Service,Support Specialist,Addis Ababa HQ,2018-03-27,29200,3,3,Active
+EMP-0128,Zewditu Negash,Male,Finance,Finance Manager,Hawassa,2025-02-08,65100,3,24,Resigned
+EMP-0129,Hana Bekele,Female,Operations,Operations Officer,Bahir Dar,2019-10-10,21500,3,10,Resigned
+EMP-0130,Abebe Tesfaye,Female,Operations,Operations Officer,Addis Ababa HQ,2021-05-04,22500,4,11,Active
+EMP-0131,Bekele Desta,Male,Sales,Sales Representative,Addis Ababa HQ,2022-05-07,23600,1,6,Active
+EMP-0132,Selam Kassa,Female,IT,System Administrator,Dire Dawa,2016-08-09,59900,4,16,Active
+EMP-0133,Genet Wolde,Female,IT,IT Manager,Addis Ababa HQ,2019-03-08,96300,4,2,Active
+EMP-0134,Meron Haile,Male,Sales,Sales Manager,Dire Dawa,2022-04-17,55600,5,23,Active
+EMP-0135,Rahel Assefa,Female,Finance,Senior Accountant,Addis Ababa HQ,2016-04-13,52200,5,7,Active
+EMP-0136,Zewditu Tadesse,Male,Customer Service,Call Center Agent,Hawassa,2022-08-30,17800,3,14,Active
+EMP-0137,Hana Desta,Female,Operations,Warehouse Supervisor,Addis Ababa HQ,2017-11-25,32900,3,22,Active
+EMP-0138,Yonas Girma,Female,IT,Developer,Dire Dawa,2019-05-19,45100,4,19,Active
+EMP-0139,Saba Haile,Female,Sales,Sales Representative,Dire Dawa,2019-09-05,29200,2,12,Active
+EMP-0140,Fikadu Haile,Female,Human Resources,HR Officer,Addis Ababa HQ,2019-05-22,30800,5,14,Active
+EMP-0141,Zewditu Bekele,Male,Finance,Accountant,Addis Ababa HQ,2024-11-13,29300,3,23,Active
+EMP-0142,Saba Negash,Male,Sales,Account Manager,Adama,2025-07-25,32700,4,20,Active
+EMP-0143,Eden Negash,Female,Customer Service,Support Specialist,Hawassa,2023-11-07,24100,3,20,Active
+EMP-0144,Zewditu Girma,Male,Operations,Warehouse Supervisor,Adama,2018-09-19,34400,3,0,Active
+EMP-0145,Zewditu Mekonnen,Female,Operations,Operations Officer,Addis Ababa HQ,2023-07-28,20400,3,3,Active
+EMP-0146,Fikadu Assefa,Male,Finance,Accountant,Addis Ababa HQ,2017-10-20,37200,3,17,Active
+EMP-0147,Tigist Mekonnen,Male,Human Resources,HR Officer,Adama,2016-03-06,32600,3,21,Active
+EMP-0148,Zewditu Tadesse,Male,Human Resources,HR Officer,Addis Ababa HQ,2017-05-16,32300,3,0,Active
+EMP-0149,Hana Haile,Female,Finance,Senior Accountant,Addis Ababa HQ,2023-01-18,47100,3,16,Active
+EMP-0150,Bekele Negash,Female,Customer Service,Service Manager,Hawassa,2020-05-24,37400,3,7,Active
+EMP-0151,Rahel Wolde,Male,Operations,Operations Officer,Adama,2023-06-21,20400,4,24,Active
+EMP-0152,Hirut Bekele,Male,Customer Service,Call Center Agent,Bahir Dar,2025-07-16,14800,3,23,Active
+EMP-0153,Rahel Desta,Female,Operations,Operations Officer,Bahir Dar,2023-05-04,19100,3,9,Active
+EMP-0154,Dawit Assefa,Male,Customer Service,Call Center Agent,Bahir Dar,2025-04-14,15900,1,0,Active
+EMP-0155,Dawit Alemu,Female,Human Resources,HR Officer,Adama,2019-04-15,28000,3,4,Resigned
+EMP-0156,Yonas Haile,Male,Human Resources,HR Officer,Addis Ababa HQ,2021-12-29,25700,4,16,Active
+EMP-0157,Hana Tesfaye,Female,Finance,Senior Accountant,Adama,2023-07-12,48200,3,17,Active
+EMP-0158,Eden Assefa,Female,Finance,Accountant,Addis Ababa HQ,2017-08-14,37200,3,22,Active
+EMP-0159,Hirut Haile,Female,Sales,Sales Representative,Bahir Dar,2025-06-04,22800,4,0,Active
+EMP-0160,Biruk Assefa,Male,Finance,Accountant,Hawassa,2024-04-04,32800,5,1,Active
+EMP-0161,Meron Mekonnen,Male,Human Resources,HR Officer,Adama,2017-06-03,29800,3,6,Active
+EMP-0162,Kebede Mekonnen,Male,IT,Developer,Addis Ababa HQ,2018-10-27,44000,3,8,Active
+EMP-0163,Liya Alemu,Male,Customer Service,Call Center Agent,Bahir Dar,2018-04-13,19500,2,20,Active
+EMP-0164,Tsion Desta,Female,Finance,Finance Manager,Addis Ababa HQ,2020-06-21,73300,2,1,Active
+EMP-0165,Tigist Assefa,Male,Human Resources,HR Manager,Bahir Dar,2022-10-29,59600,4,22,Resigned
+EMP-0166,Samuel Negash,Female,Operations,Warehouse Supervisor,Addis Ababa HQ,2016-12-05,32000,3,1,Active
+EMP-0167,Dawit Bekele,Male,Sales,Sales Representative,Adama,2023-05-09,22000,3,1,Active
+EMP-0168,Selam Desta,Female,IT,Developer,Adama,2023-03-13,39500,4,13,Active
+EMP-0169,Yonas Desta,Female,Operations,Warehouse Supervisor,Hawassa,2021-01-02,28100,3,3,Active
+EMP-0170,Abebe Negash,Female,Finance,Accountant,Dire Dawa,2017-09-13,36600,4,6,Active
+EMP-0171,Samuel Kassa,Female,Customer Service,Call Center Agent,Dire Dawa,2016-03-13,18900,3,23,Active
+EMP-0172,Tsion Kassa,Male,Operations,Warehouse Supervisor,Hawassa,2024-03-07,29700,5,8,Active
+EMP-0173,Zewditu Negash,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2016-05-10,17800,3,19,Resigned
+EMP-0174,Yared Kassa,Male,Human Resources,Recruiter,Hawassa,2021-06-15,41400,3,3,Active
+EMP-0175,Samuel Bekele,Male,Sales,Sales Representative,Addis Ababa HQ,2023-01-23,26000,2,20,Active
+EMP-0176,Abebe Girma,Male,Operations,Warehouse Supervisor,Hawassa,2019-09-22,34100,5,7,Active
+EMP-0177,Samuel Bekele,Female,Sales,Sales Representative,Addis Ababa HQ,2022-09-30,26100,3,5,Active
+EMP-0178,Yared Girma,Male,Operations,Warehouse Supervisor,Dire Dawa,2024-10-12,25200,4,17,Active
+EMP-0179,Selam Tesfaye,Female,Operations,Warehouse Supervisor,Adama,2019-11-21,31800,4,7,Active
+EMP-0180,Hana Desta,Female,IT,Developer,Adama,2020-06-07,41500,3,2,Active
+EMP-0181,Hana Assefa,Male,Sales,Sales Representative,Hawassa,2016-09-13,27200,4,6,Active
+EMP-0182,Yared Mekonnen,Male,Human Resources,HR Officer,Adama,2025-01-13,26400,4,7,Active
+EMP-0183,Samuel Haile,Female,Finance,Finance Manager,Addis Ababa HQ,2020-03-12,75800,2,8,Active
+EMP-0184,Yared Wolde,Female,Sales,Sales Representative,Addis Ababa HQ,2016-05-17,27200,4,13,Active
+EMP-0185,Hana Tadesse,Male,Finance,Accountant,Addis Ababa HQ,2022-08-26,33600,3,2,Active
+EMP-0186,Bekele Desta,Male,Finance,Accountant,Dire Dawa,2020-02-23,36200,4,2,Active
+EMP-0187,Tigist Tesfaye,Female,IT,Developer,Addis Ababa HQ,2023-03-09,35700,3,7,Active
+EMP-0188,Almaz Assefa,Female,Customer Service,Call Center Agent,Adama,2016-06-07,21500,2,16,Active
+EMP-0189,Abebe Alemu,Male,Operations,Operations Officer,Hawassa,2021-06-03,19100,3,20,Active
+EMP-0190,Mulugeta Girma,Male,Finance,Accountant,Addis Ababa HQ,2018-11-18,34000,3,21,Active
+EMP-0191,Genet Haile,Male,Customer Service,Call Center Agent,Dire Dawa,2018-03-10,20100,3,14,Active
+EMP-0192,Samuel Mekonnen,Male,Customer Service,Service Manager,Adama,2020-04-26,40300,3,20,Active
+EMP-0193,Tsion Girma,Male,Sales,Sales Representative,Adama,2024-04-02,21700,3,13,Active
+EMP-0194,Eden Bekele,Male,IT,Developer,Addis Ababa HQ,2022-05-27,42400,3,15,Active
+EMP-0195,Fikadu Assefa,Male,Finance,Finance Manager,Adama,2016-08-20,79000,2,24,Active
+EMP-0196,Biruk Tesfaye,Male,Human Resources,HR Officer,Addis Ababa HQ,2018-12-07,32700,3,23,Active
+EMP-0197,Liya Assefa,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2023-03-05,15100,4,16,Active
+EMP-0198,Yared Girma,Female,IT,Developer,Adama,2016-06-15,49800,3,7,Active
+EMP-0199,Saba Wolde,Male,Operations,Operations Officer,Addis Ababa HQ,2016-11-20,25000,3,21,Active
+EMP-0200,Getachew Kassa,Male,Operations,Warehouse Supervisor,Adama,2022-07-15,28400,5,16,Resigned
+EMP-0201,Bekele Tadesse,Male,Operations,Operations Officer,Dire Dawa,2025-06-10,19300,3,21,Active
+EMP-0202,Getachew Mekonnen,Female,IT,Developer,Addis Ababa HQ,2025-04-29,40200,5,16,Resigned
+EMP-0203,Liya Kassa,Male,Finance,Accountant,Hawassa,2018-09-29,37100,5,9,Active
+EMP-0204,Tsion Girma,Female,Customer Service,Service Manager,Addis Ababa HQ,2021-07-19,36200,2,19,Resigned
+EMP-0205,Abebe Haile,Female,Human Resources,HR Officer,Addis Ababa HQ,2018-10-22,30200,4,20,Active
+EMP-0206,Biruk Kassa,Female,Operations,Operations Officer,Addis Ababa HQ,2023-11-18,19400,2,15,Active
+EMP-0207,Dawit Assefa,Female,Operations,Warehouse Supervisor,Adama,2017-03-26,31100,3,18,Active
+EMP-0208,Getachew Tesfaye,Female,Sales,Sales Representative,Addis Ababa HQ,2025-04-06,20900,5,24,Active
+EMP-0209,Yared Mekonnen,Male,Sales,Sales Representative,Adama,2025-05-27,22200,2,16,Active
+EMP-0210,Zewditu Tadesse,Male,Human Resources,HR Officer,Addis Ababa HQ,2019-12-18,27600,3,10,Active
+EMP-0211,Mulugeta Wolde,Female,Sales,Sales Representative,Adama,2016-03-26,27500,5,1,Active
+EMP-0212,Zewditu Assefa,Female,Finance,Accountant,Bahir Dar,2018-12-24,37600,3,16,Active
+EMP-0213,Zewditu Girma,Female,Finance,Accountant,Addis Ababa HQ,2016-06-10,35200,5,16,Active
+EMP-0214,Biruk Assefa,Female,Customer Service,Call Center Agent,Dire Dawa,2022-08-14,17000,5,18,Active
+EMP-0215,Samuel Desta,Female,IT,Developer,Bahir Dar,2016-12-25,47600,3,22,Active
+EMP-0216,Kebede Tadesse,Female,Sales,Account Manager,Addis Ababa HQ,2019-05-28,40000,3,17,Active
+EMP-0217,Genet Mekonnen,Male,Sales,Sales Representative,Hawassa,2016-02-18,31600,3,6,Active
+EMP-0218,Meron Wolde,Female,IT,System Administrator,Hawassa,2017-10-11,65300,4,11,Active
+EMP-0219,Dawit Tesfaye,Male,Operations,Operations Officer,Bahir Dar,2018-07-11,24700,3,6,Active
+EMP-0220,Saba Wolde,Male,Operations,Warehouse Supervisor,Adama,2025-03-17,29300,4,22,Resigned
+EMP-0221,Biruk Wolde,Male,Finance,Senior Accountant,Dire Dawa,2016-01-18,52900,3,13,Active
+EMP-0222,Samuel Kassa,Male,Customer Service,Call Center Agent,Addis Ababa HQ,2022-12-20,17100,3,11,Active
+EMP-0223,Saba Wolde,Male,Sales,Sales Representative,Addis Ababa HQ,2020-04-23,27100,3,9,Resigned
+EMP-0224,Liya Mekonnen,Female,Operations,Operations Officer,Dire Dawa,2020-03-24,22000,3,13,Resigned
+EMP-0225,Selam Bekele,Male,Customer Service,Service Manager,Hawassa,2016-04-14,37800,5,16,Active
+EMP-0226,Yonas Negash,Male,Operations,Warehouse Supervisor,Hawassa,2020-10-27,30200,1,2,Active
+EMP-0227,Yared Girma,Female,Sales,Sales Representative,Dire Dawa,2020-03-13,26400,3,14,Active
+EMP-0228,Bekele Girma,Male,Operations,Warehouse Supervisor,Addis Ababa HQ,2022-08-03,28600,5,9,Active
+EMP-0229,Tigist Tesfaye,Female,Sales,Sales Representative,Hawassa,2019-04-22,28000,4,6,Active
+EMP-0230,Biruk Mekonnen,Female,Sales,Sales Representative,Bahir Dar,2018-01-17,25400,1,0,Active
+EMP-0231,Biruk Desta,Female,IT,Developer,Bahir Dar,2016-01-17,50300,3,15,Active
+EMP-0232,Dawit Desta,Female,Operations,Operations Officer,Addis Ababa HQ,2025-10-08,19200,2,5,Active
+EMP-0233,Tigist Wolde,Male,Sales,Sales Representative,Bahir Dar,2016-04-28,26700,4,1,Active
+EMP-0234,Meron Bekele,Female,Operations,Operations Officer,Addis Ababa HQ,2022-06-28,19700,4,18,Active
+EMP-0235,Mulugeta Desta,Female,Finance,Accountant,Addis Ababa HQ,2022-12-30,30600,4,7,Resigned
+EMP-0236,Samuel Bekele,Male,IT,Developer,Bahir Dar,2022-08-01,42400,5,15,Active
+EMP-0237,Genet Tesfaye,Male,Customer Service,Call Center Agent,Addis Ababa HQ,2023-08-06,16100,4,0,Active
+EMP-0238,Abebe Bekele,Male,Operations,Operations Officer,Hawassa,2017-12-11,21300,2,17,Active
+EMP-0239,Meron Assefa,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2023-04-21,15200,3,11,Active
+EMP-0240,Genet Kassa,Female,IT,Developer,Addis Ababa HQ,2023-06-13,35000,3,4,Active
+EMP-0241,Meron Alemu,Male,Sales,Sales Representative,Addis Ababa HQ,2024-11-30,24700,5,6,Active
+EMP-0242,Dawit Kassa,Male,IT,Developer,Hawassa,2018-04-17,41700,3,11,Active
+EMP-0243,Biruk Negash,Female,Sales,Sales Representative,Hawassa,2021-09-20,24000,3,24,Active
+EMP-0244,Mulugeta Kassa,Female,Operations,Operations Officer,Bahir Dar,2024-01-20,19800,4,7,Active
+EMP-0245,Tigist Bekele,Female,IT,Developer,Addis Ababa HQ,2017-03-22,41300,3,7,Active
+EMP-0246,Samuel Negash,Female,IT,System Administrator,Dire Dawa,2020-06-22,57900,3,11,Active
+EMP-0247,Getachew Kassa,Male,Operations,Operations Officer,Addis Ababa HQ,2019-12-10,23500,4,11,Resigned
+EMP-0248,Saba Alemu,Female,Customer Service,Call Center Agent,Addis Ababa HQ,2019-04-08,17000,4,13,Active
+EMP-0249,Zewditu Negash,Female,Human Resources,HR Officer,Hawassa,2020-04-08,30200,3,15,Active
+EMP-0250,Abebe Haile,Male,Operations,Operations Officer,Dire Dawa,2020-11-16,22000,4,18,Active

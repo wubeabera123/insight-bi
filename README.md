@@ -59,6 +59,11 @@ Use local for private data and development; use Groq for the public demo.
 
 Ask a question: `POST /api/ask` with `{"question": "Which branch had the highest revenue last month?"}`
 
+**Suggested questions** on the Ask page are generated from each organization's own data (no AI call): column roles
+(money, averages like salary or rating, categories, status, dates), the exact category values and the latest complete
+month, e.g. *"Which department had the highest average monthly salary?"* for an HR file. All 16 generated for the three
+sample datasets were answered successfully by the AI.
+
 ## Google sign-in (optional)
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**
    (first time: set up the OAuth consent screen, type *External*, and add yourself as a test user).
