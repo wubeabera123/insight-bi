@@ -76,6 +76,17 @@ The "Continue with Google" button appears automatically. The browser receives a 
 the backend verifies its signature, audience, issuer, expiry and `email_verified` before issuing its own JWT.
 New Google users get their own workspace; an existing account with the same verified email is linked.
 
+## Two lanes: data questions and questions about the data
+The same AI call that writes SQL also recognizes two other kinds of question:
+
+| Question | Example | Answer |
+|---|---|---|
+| About values | "Top 5 products in October?" | SQL on the data: exact numbers, chart, SQL shown |
+| About the data itself | "What type of data is this?" | Described from the stored profile (columns, types, values, ranges); labeled *no query was run*, no calculated numbers |
+| Unrelated | "Write me a poem" | Politely declined: the assistant only answers questions about your data |
+
+When a value question can't be answered, the page lists the columns that are available.
+
 ## How a question is answered
 ```
 question -> prompt (rules + table descriptions + sample values)
@@ -124,6 +135,7 @@ Each is scored by **execution accuracy**: the AI's SQL and the gold SQL are both
 | qwen2.5-coder:7b, local CPU: baseline | 34/38 (89.5%) | 29/32 (90.6%) | 3/4 | 2/2 | 14.8 s |
 | qwen2.5-coder:7b, local CPU: after fixes | 36/38 (94.7%) | 31/32 (96.9%) | 3/4 | 2/2 | 20.4 s |
 | **openai/gpt-oss-20b on Groq (free tier)** | **38/38 (100%)** | **32/32 (100%)** | **4/4** | **2/2** | 10.1 s* |
+| gpt-oss-20b, two-lane prompt (+2 about-data, +2 off-topic cases) | **42/42 (100%)** | 32/32 | 4/4 | 2/2 | 1.9 s |
 
 \* Single requests on Groq take ~0.2–2 s. The eval's median includes waiting on the free tier's tokens-per-minute
 limit (38 questions back to back); the LLM client retries 429s using the provider's `Retry-After`.

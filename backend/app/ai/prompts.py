@@ -5,6 +5,8 @@ from datetime import date
 from typing import Any
 
 CANNOT_ANSWER = "CANNOT_ANSWER"
+ABOUT_DATA = "ABOUT_DATA"  # question about the dataset itself -> described, not queried
+OFF_TOPIC = "OFF_TOPIC"  # unrelated to the data -> politely declined
 
 SQL_SYSTEM_PROMPT = """You are an expert PostgreSQL data analyst.
 Translate the user's business question into ONE PostgreSQL SELECT query.
@@ -21,7 +23,13 @@ Rules:
    100.0 * part / total so the result is a decimal.
 9. Never invent a business metric the tables cannot measure. For example, there is no cost,
    profit, customer or employee data unless a column for it is listed below; do not approximate it.
-10. If the question cannot be answered from these tables, reply exactly:
+10. If the question is about the data itself rather than asking for values (what this data is,
+   what columns or fields it has, what it covers, what questions could be asked), reply exactly:
+   {about}
+11. If the question has nothing to do with this data or business analysis (general knowledge,
+   writing, coding, chit-chat), reply exactly:
+   {off_topic}
+12. If it is a question about values but these tables cannot answer it, reply exactly:
    {cannot}: <short reason>
 
 Return ONLY the SQL inside a ```sql code block. No explanation.
@@ -42,7 +50,11 @@ Do not mention SQL, tables or columns. Do not invent numbers that are not in the
 
 def sql_messages(schema_context: str, question: str, today: date) -> list[dict[str, str]]:
     system = SQL_SYSTEM_PROMPT.format(
-        today=today.isoformat(), cannot=CANNOT_ANSWER, schema=schema_context
+        today=today.isoformat(),
+        cannot=CANNOT_ANSWER,
+        about=ABOUT_DATA,
+        off_topic=OFF_TOPIC,
+        schema=schema_context,
     )
     return [
         {"role": "system", "content": system},
@@ -62,4 +74,29 @@ def explain_messages(
     return [
         {"role": "system", "content": EXPLAIN_SYSTEM_PROMPT},
         {"role": "user", "content": content},
+    ]
+
+
+ABOUT_DATA_SYSTEM_PROMPT = """You describe a business dataset to its owner, who is not technical.
+Use ONLY the table descriptions below: table names, row counts, column names and types, listed
+values and ranges. Never state any other number: you have not run a query, so do not give totals,
+averages, counts per group or trends.
+
+Answer the user's question in plain language, in at most 6 short lines. When it fits, end with
+2 or 3 example questions they could ask, as a short list starting with "You could ask:".
+No SQL, no table or column code names in snake_case: use the readable names.
+
+Tables:
+{schema}"""
+
+OFF_TOPIC_MESSAGE = (
+    "I can only answer questions about your data. Try one of the suggested questions, "
+    "or ask what this data contains."
+)
+
+
+def about_data_messages(schema_context: str, question: str) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": ABOUT_DATA_SYSTEM_PROMPT.format(schema=schema_context)},
+        {"role": "user", "content": question},
     ]

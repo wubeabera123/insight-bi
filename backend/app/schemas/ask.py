@@ -14,7 +14,7 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     id: uuid.UUID | None
     question: str
-    status: Literal["success", "failed", "cannot_answer"]
+    status: Literal["success", "failed", "cannot_answer", "about_data", "off_topic"]
     sql: str | None
     columns: list[str]
     rows: list[list[Any]]

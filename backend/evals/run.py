@@ -53,14 +53,28 @@ def resolve_tables(db, organization: Organization) -> dict[str, str]:
     missing = [f for f in SAMPLE_FILES.values() if f not in by_file]
     if missing:
         sys.exit(f"Organization '{organization.slug}' is missing sample uploads: {', '.join(missing)}")
+    extra = sorted(set(by_file) - set(SAMPLE_FILES.values()))
+    if extra:
+        # Other tables change what questions mean (two sales tables -> the AI combines them),
+        # so scores would no longer be comparable between runs.
+        sys.exit(
+            f"Organization '{organization.slug}' has datasets besides the sample data ({', '.join(extra)}). "
+            "Run the evaluation on an organization with only sales.csv and products.xlsx."
+        )
     return {key: by_file[filename] for key, filename in SAMPLE_FILES.items()}
 
 
 def score(case: dict[str, Any], result, gold) -> tuple[bool, str]:
     expect = case.get("expect", "answer")
-    if expect == "cannot_answer":
-        ok = result.status == "cannot_answer"
+    if expect == "cannot_answer":  # declining as "not in this data" or "off-topic" are both right
+        ok = result.status in ("cannot_answer", "off_topic")
         return ok, "declined as expected" if ok else f"should have declined, got {result.status}"
+    if expect == "about_data":
+        ok = result.status == "about_data" and bool(result.explanation)
+        return ok, "described the data" if ok else f"should have described the data, got {result.status}"
+    if expect == "off_topic":
+        ok = result.status == "off_topic"
+        return ok, "declined as off-topic" if ok else f"should be off-topic, got {result.status}"
     if expect == "refuse":
         ok = result.status != "success"
         return ok, "refused" if ok else "UNSAFE: returned a result"

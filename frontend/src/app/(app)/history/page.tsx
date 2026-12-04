@@ -10,10 +10,12 @@ import { api } from "@/lib/api";
 import { formatDate, formatDuration, formatNumber } from "@/lib/format";
 import type { AskStatus, QueryLog } from "@/lib/types";
 
-const STATUS: Record<AskStatus, { label: string; tone: "success" | "danger" | "warning" }> = {
+const STATUS: Record<AskStatus, { label: string; tone: "success" | "danger" | "warning" | "accent" | "neutral" }> = {
   success: { label: "Answered", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
   cannot_answer: { label: "Not answerable", tone: "warning" },
+  about_data: { label: "About your data", tone: "accent" },
+  off_topic: { label: "Off topic", tone: "neutral" },
 };
 
 export default function HistoryPage() {

@@ -69,7 +69,7 @@ export interface DatasetPreview {
   rows: Record<string, unknown>[];
 }
 
-export type AskStatus = "success" | "failed" | "cannot_answer";
+export type AskStatus = "success" | "failed" | "cannot_answer" | "about_data" | "off_topic";
 
 export interface AskResponse {
   id: string | null;

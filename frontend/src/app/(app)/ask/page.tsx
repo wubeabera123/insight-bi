@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleHelp, CircleX, Send, Sparkles } from "lucide-react";
+import { BookOpen, CircleCheck, CircleHelp, CircleX, MessageCircleOff, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -13,8 +13,6 @@ import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui
 import { api } from "@/lib/api";
 import { formatDuration, formatNumber } from "@/lib/format";
 import type { AskResponse, Dataset, Suggestion } from "@/lib/types";
-
-
 
 function useElapsedSeconds(running: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -51,12 +49,61 @@ function Explanation({ result }: { result: AskResponse }) {
   );
 }
 
-function ResultView({ result }: { result: AskResponse }) {
+/** Plain text from the model: "- item" / "* item" lines become a list, the rest paragraphs. */
+function FormattedText({ text }: { text: string }) {
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const bullet = /^[-*•]\s+/.test(line);
+    const content = line.replace(/^[-*•]\s+/, "");
+    const last = blocks[blocks.length - 1];
+    if (last && last.list === bullet && bullet) last.lines.push(content);
+    else blocks.push({ list: bullet, lines: [content] });
+  }
+  return (
+    <div className="space-y-2">
+      {blocks.map((b, i) =>
+        b.list ? (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {b.lines.map((l, j) => (
+              <li key={j}>{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>{b.lines[0]}</p>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** When a question can't be answered, show what CAN be asked about. */
+function AvailableColumns({ datasets }: { datasets: Dataset[] }) {
+  if (datasets.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-border bg-surface p-3 text-sm">
+      <p className="mb-2 font-medium">What your data contains</p>
+      <ul className="space-y-1 text-text-secondary">
+        {datasets.map((d) => (
+          <li key={d.id}>
+            <span className="font-medium text-text">{d.name}</span> ({formatNumber(d.row_count)} rows):{" "}
+            {d.columns.map((c) => c.original_name).join(", ")}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ResultView({ result, datasets }: { result: AskResponse; datasets: Dataset[] }) {
   const meta = (
     <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
       {result.status === "success" && <Badge tone="success"><CircleCheck className="size-3" aria-hidden /> Answered</Badge>}
       {result.status === "failed" && <Badge tone="danger"><CircleX className="size-3" aria-hidden /> Failed</Badge>}
       {result.status === "cannot_answer" && <Badge tone="warning"><CircleHelp className="size-3" aria-hidden /> Not answerable</Badge>}
+      {result.status === "about_data" && <Badge tone="accent"><BookOpen className="size-3" aria-hidden /> About your data</Badge>}
+      {result.status === "off_topic" && <Badge tone="neutral"><MessageCircleOff className="size-3" aria-hidden /> Off topic</Badge>}
       <span>{formatDuration(result.duration_ms)}</span>
       <span>·</span>
       <span>{result.model}</span>
@@ -69,6 +116,34 @@ function ResultView({ result }: { result: AskResponse }) {
     </div>
   );
 
+  if (result.status === "about_data") {
+    return (
+      <div className="space-y-3">
+        {meta}
+        <Card className="border-info-border bg-accent-soft/60">
+          <div className="flex gap-3">
+            <BookOpen className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+            <div className="min-w-0 text-sm leading-relaxed">
+              <FormattedText text={result.explanation ?? ""} />
+              <p className="mt-3 text-xs text-text-muted">
+                General answer from the dataset&apos;s description — no query was run, so it contains no calculated numbers.
+              </p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (result.status === "off_topic") {
+    return (
+      <div className="space-y-3">
+        {meta}
+        <Alert kind="info" title="That's outside what I can help with">{result.error}</Alert>
+      </div>
+    );
+  }
+
   if (result.status === "cannot_answer") {
     return (
       <div className="space-y-3">
@@ -76,6 +151,7 @@ function ResultView({ result }: { result: AskResponse }) {
         <Alert kind="info" title="Your data can't answer this question">
           {result.error ?? "Try rephrasing, or upload a dataset that contains this information."}
         </Alert>
+        <AvailableColumns datasets={datasets} />
       </div>
     );
   }
@@ -244,7 +320,7 @@ function AskPageContent() {
         </Card>
       )}
       {ask.isError && <Alert>{ask.error.message}</Alert>}
-      {ask.data && !ask.isPending && <ResultView result={ask.data} />}
+      {ask.data && !ask.isPending && <ResultView result={ask.data} datasets={scopeDataset ? [scopeDataset] : newestFirst} />}
     </>
   );
 }

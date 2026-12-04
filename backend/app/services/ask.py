@@ -32,7 +32,8 @@ class QueryLogNotFound(Exception):
 @dataclass
 class AskResult:
     question: str
-    status: str  # success | failed | cannot_answer
+    # success | failed | cannot_answer | about_data (described, not queried) | off_topic
+    status: str
     id: uuid.UUID | None = None  # query log id; use it to fetch the explanation later
     sql: str | None = None
     columns: list[str] = field(default_factory=list)
@@ -81,13 +82,26 @@ def ask_question(
 
     datasets = _load_datasets(db, membership, dataset_id)
     allowed_tables = {d.table_name for d in datasets}
-    messages = prompts.sql_messages(build_schema_context(datasets), question, today or date.today())
+    schema_context = build_schema_context(datasets)
+    messages = prompts.sql_messages(schema_context, question, today or date.today())
     result = AskResult(question=question, status="failed", model=llm.model)
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result.attempts = attempt
         reply = llm.chat(messages).text  # LLMError propagates -> 503
+        lane = _lane(reply)
 
+        if lane == "about_data":
+            # Lane 2: a question ABOUT the data -> described from the stored profile, no query.
+            result.status = "about_data"
+            result.explanation = llm.chat(
+                prompts.about_data_messages(schema_context, question), temperature=0.2, max_tokens=400
+            ).text.replace("**", "").strip()
+            break
+        if lane == "off_topic":
+            result.status = "off_topic"
+            result.error = prompts.OFF_TOPIC_MESSAGE
+            break
         if prompts.CANNOT_ANSWER in reply:
             result.status = "cannot_answer"
             result.error = reply.split(prompts.CANNOT_ANSWER, 1)[1].strip(" :`\n") or None
@@ -145,6 +159,16 @@ def ask_question(
     db.commit()
     result.id = entry.id
     return result
+
+
+def _lane(reply: str) -> str:
+    """Which lane the model chose: 'about_data', 'off_topic', or 'sql' (incl. CANNOT_ANSWER)."""
+    head = reply.strip().strip("`").strip().upper()
+    if head.startswith(prompts.ABOUT_DATA):
+        return "about_data"
+    if head.startswith(prompts.OFF_TOPIC):
+        return "off_topic"
+    return "sql"
 
 
 def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]]) -> str | None:
