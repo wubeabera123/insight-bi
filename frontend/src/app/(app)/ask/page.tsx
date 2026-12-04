@@ -12,15 +12,9 @@ import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDuration, formatNumber } from "@/lib/format";
-import type { AskResponse, Dataset } from "@/lib/types";
+import type { AskResponse, Dataset, Suggestion } from "@/lib/types";
 
-const EXAMPLES = [
-  "Which branch had the highest revenue in October 2026?",
-  "Total revenue per month in 2026",
-  "Top 5 products by quantity sold this year",
-  "Revenue by payment method",
-  "Compare Hawassa revenue in September and October 2026",
-];
+
 
 function useElapsedSeconds(running: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -121,6 +115,15 @@ function AskPageContent() {
   const searchParams = useSearchParams();
   const [question, setQuestion] = useState(searchParams.get("q") ?? "");
   const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
+  // Built from the uploaded data's own columns and values; refreshes when datasets change.
+  const datasetKey = datasets.data?.map((d) => d.id).join(",") ?? "";
+  const suggestions = useQuery({
+    queryKey: ["suggestions", datasetKey],
+    queryFn: () => api<Suggestion[]>("/ask/suggestions"),
+    enabled: !!datasets.data?.length,
+    staleTime: Infinity,
+  });
+  const multipleDatasets = new Set(suggestions.data?.map((s) => s.dataset)).size > 1;
 
   const ask = useMutation({
     mutationFn: (q: string) => api<AskResponse>("/ask", { json: { question: q, explain: false } }),
@@ -169,7 +172,7 @@ function AskPageContent() {
                 submit(question);
               }
             }}
-            placeholder="e.g. Which branch had the highest revenue last month?"
+            placeholder={`e.g. ${suggestions.data?.[0]?.question ?? "Which product sold the most last month?"}`}
             className="min-h-12 flex-1 resize-none bg-transparent px-1 text-sm outline-none"
           />
           <Button type="submit" loading={ask.isPending} disabled={question.trim().length < 3 || !!noData}>
@@ -178,19 +181,26 @@ function AskPageContent() {
         </div>
       </form>
 
-      <div className="mb-8 flex flex-wrap gap-2">
-        {EXAMPLES.map((ex) => (
-          <button
-            key={ex}
-            type="button"
-            disabled={ask.isPending || !!noData}
-            onClick={() => submit(ex)}
-            className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
-          >
-            {ex}
-          </button>
-        ))}
-      </div>
+      {suggestions.data && suggestions.data.length > 0 && (
+        <div className="mb-8">
+          <p className="mb-2 text-xs text-text-muted">Suggested from your data</p>
+          <div className="flex flex-wrap gap-2">
+            {suggestions.data.map((s) => (
+              <button
+                key={s.question}
+                type="button"
+                title={`Based on the "${s.dataset}" dataset`}
+                disabled={ask.isPending}
+                onClick={() => submit(s.question)}
+                className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
+              >
+                {s.question}
+                {multipleDatasets && <span className="ml-1.5 text-text-muted">· {s.dataset}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {ask.isPending && (
         <Card>

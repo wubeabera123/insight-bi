@@ -87,6 +87,11 @@ export interface AskResponse {
   model: string;
 }
 
+export interface Suggestion {
+  question: string;
+  dataset: string; // which dataset the question is about
+}
+
 export interface QueryLog {
   id: string;
   question: string;
