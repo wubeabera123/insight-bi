@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { DatasetFilter, newestFirst as sortNewestFirst } from "@/components/dataset-filter";
 import { ResultChart } from "@/components/result-chart";
+import { SaveToDashboard } from "@/components/save-to-dashboard";
 import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -169,7 +170,10 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
 
   return (
     <div className="space-y-4">
-      {meta}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {meta}
+        {result.id && result.rows.length > 0 && <SaveToDashboard key={result.id} logId={result.id} />}
+      </div>
       <Explanation result={result} />
       <ResultChart columns={result.columns} rows={result.rows} />
       {result.rows.length === 0 ? (

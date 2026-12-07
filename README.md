@@ -203,4 +203,19 @@ docker-compose.yml     # db + backend
 - [x] "Why did X change?" driver analysis with AI summary
 - [x] Forecasting: ETS on daily data, 80% range, backtest vs naive baseline
 - [x] Deployment: production config, demo account, AI rate limits ([DEPLOY.md](DEPLOY.md))
-- [ ] Export to PDF / Excel, RAG over business docs
+- [x] Email verification, data-driven suggested questions, ask about one dataset, two-lane assistant, History filter
+
+### Next: features for companies (in order)
+- [x] Saved questions & dashboard (tiles refresh by re-running saved SQL; no AI cost)
+- [ ] Live database connections (PostgreSQL / MySQL / SQL Server, read-only)
+- [ ] Answer feedback (👍/👎) feeding the evaluation set
+- [ ] Scheduled email reports
+- [ ] Alerts (e.g. daily revenue drops > 20%)
+- [ ] Team management: invite by email, roles, remove members
+- [ ] Business glossary (company definitions of terms; RAG with pgvector)
+- [ ] Column-level permissions (e.g. hide salary from members)
+- [ ] Audit log
+- [ ] Export answers to Excel / PDF / PowerPoint
+- [ ] Follow-up questions that keep context ("now only for Hawassa")
+- [ ] Re-upload a newer version of a dataset, keeping history
+- [ ] Amharic questions and answers

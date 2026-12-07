@@ -192,3 +192,23 @@ export interface ForecastResult {
   backtest: Backtest | null;
   notes: string[];
 }
+
+// ---------- Dashboard ----------
+
+export interface DashboardTile {
+  id: string;
+  title: string;
+  question: string;
+  dataset_ids: string[];
+  position: number;
+  created_by_id: string | null;
+  created_at: string;
+}
+
+export interface TileData {
+  columns: string[];
+  rows: unknown[][];
+  row_count: number;
+  truncated: boolean;
+  refreshed_at: string;
+}
