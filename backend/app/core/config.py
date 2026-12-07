@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     # probe the server's own network (SSRF).
     allow_private_db_hosts: bool | None = None
 
+    # Scheduled email reports. A scheduler calls POST /api/reports/run-due with the header
+    # X-Cron-Secret: CRON_SECRET (e.g. the GitHub Actions workflow); unset = endpoint disabled.
+    cron_secret: str = ""
+    # Also check for due reports inside the API process every N seconds (0 = off). Handy
+    # locally; on a free host that sleeps when idle, use the external cron instead.
+    report_check_interval_seconds: int = 0
+
     # Public-demo protection (0 = unlimited). Each AI call costs the LLM provider's quota.
     ai_requests_per_minute: int = 0
     ai_requests_per_day: int = 0

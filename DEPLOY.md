@@ -67,6 +67,21 @@ Render's free tier may block SMTP ports, so emails go out through Brevo's HTTPS 
 If `EMAIL_BACKEND` is left as `console` in production, the backend logs a warning at startup: verification emails would only be
 printed to the Render log.
 
+## 7. Scheduled email reports
+Reports use the same Brevo setup as step 6. The free Render instance sleeps when idle, so it can't wake itself
+up at 08:00: a GitHub Actions workflow (`.github/workflows/scheduled-reports.yml`) calls it every 15 minutes.
+
+1. Make a long random secret, e.g. in PowerShell: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
+2. Render → service → **Environment** → add `CRON_SECRET` = that secret (`REPORT_CHECK_INTERVAL_SECONDS=300` is in `render.yaml`).
+3. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `REPORTS_API_URL` = your Render URL, e.g. `https://insightbi-api-xxxx.onrender.com` (no trailing slash)
+   - `CRON_SECRET` = the same secret
+4. GitHub → **Actions → Scheduled reports → Run workflow** once: the log should end with `{"sent":0}` (or a number).
+
+Notes: GitHub may start scheduled runs a few minutes late, so a report set for 08:00 arrives around 08:00–08:20.
+GitHub pauses scheduled workflows after 60 days without commits; re-enable it in the Actions tab.
+Brevo's free plan allows 300 emails per day in total (verification emails plus reports).
+
 ## Checklist after deploying
 - [ ] The login page shows "Waking up the server…" on first load, then the form
 - [ ] Registering with email sends a confirmation link; logging in before clicking it is refused

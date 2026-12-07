@@ -88,15 +88,20 @@ def create_tile(db: Session, membership: Membership, log_id: uuid.UUID, title: s
 
 
 def run_tile(db: Session, membership: Membership, tile: DashboardTile) -> TileData:
+    return run_tile_for_org(db, membership.organization_id, tile)
+
+
+def run_tile_for_org(db: Session, organization_id: uuid.UUID, tile: DashboardTile) -> TileData:
     """Re-runs the saved SQL on the latest data, re-checked by the SQL guard every time
-    (a dataset deleted since saving makes the query invalid instead of erroring later)."""
+    (a dataset deleted since saving makes the query invalid instead of erroring later).
+    Takes the organization id so scheduled reports (no signed-in user) can use it too."""
+    if tile.organization_id != organization_id:
+        raise TileError("Tile not found", 404)
     settings = get_settings()
-    allowed = set(
-        db.scalars(select(Dataset.table_name).where(Dataset.organization_id == membership.organization_id))
-    )
+    allowed = set(db.scalars(select(Dataset.table_name).where(Dataset.organization_id == organization_id)))
     try:
         sql = validate_sql(tile.sql, allowed, settings.query_max_rows)
-        data = execute_readonly(membership.organization_id, sql, settings.query_max_rows, settings.query_timeout_ms)
+        data = execute_readonly(organization_id, sql, settings.query_max_rows, settings.query_timeout_ms)
     except UnsafeSQLError:
         raise TileError("This tile's data is no longer available (was a dataset deleted?)", 409)
     except QueryExecutionError as exc:

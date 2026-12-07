@@ -1,0 +1,34 @@
+# Sends due scheduled email reports. The free Render instance sleeps when idle, so it
+# can't wake itself up: this workflow calls it every 15 minutes (and wakes it).
+#
+# Setup: GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
+#   REPORTS_API_URL = https://<your-api>.onrender.com   (no trailing slash)
+#   CRON_SECRET     = the same value as CRON_SECRET on Render
+# Without these secrets the job does nothing. GitHub may delay scheduled runs by a few
+# minutes, and pauses them after 60 days without commits (re-enable in the Actions tab).
+name: Scheduled reports
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  run-due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send due reports
+        env:
+          API_URL: ${{ secrets.REPORTS_API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "REPORTS_API_URL / CRON_SECRET secrets not set; nothing to do."
+            exit 0
+          fi
+          # A sleeping free instance takes up to ~1 minute to start: retry, generous timeout.
+          curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors --max-time 120 \
+            -X POST "$API_URL/api/reports/run-due" -H "X-Cron-Secret: $CRON_SECRET"

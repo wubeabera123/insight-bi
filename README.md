@@ -223,7 +223,7 @@ docker-compose.yml     # db + backend
 - [x] Saved questions & dashboard (tiles refresh by re-running saved SQL; no AI cost)
 - [x] Database connections: PostgreSQL import + Sync now (MySQL / SQL Server next)
 - [x] Answer feedback (👍/👎): liked answers become few-shot examples for similar questions; History filter by rating
-- [ ] Scheduled email reports
+- [x] Scheduled email reports (dashboard tiles by email daily/weekly/monthly; GitHub Actions cron + in-process checker)
 - [ ] Alerts (e.g. daily revenue drops > 20%)
 - [ ] Team management: invite by email, roles, remove members
 - [ ] Business glossary (company definitions of terms; RAG with pgvector)

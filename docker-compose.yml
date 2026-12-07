@@ -23,6 +23,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-insight}:${POSTGRES_PASSWORD:-insight}@db:5432/${POSTGRES_DB:-insight}
+      # Send due scheduled reports from inside the API every minute (local development).
+      REPORT_CHECK_INTERVAL_SECONDS: ${REPORT_CHECK_INTERVAL_SECONDS:-60}
     ports:
       - "8000:8000"
     extra_hosts:

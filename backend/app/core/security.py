@@ -72,3 +72,23 @@ def decode_email_token(token: str) -> tuple[uuid.UUID, str] | None:
         return uuid.UUID(payload["sub"]), str(payload["email"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def create_unsubscribe_token(user_id: uuid.UUID, schedule_id: uuid.UUID) -> str:
+    """Link in every report email: removes that one recipient from that one report.
+    Long-lived (emails are read late) and only able to do this one thing."""
+    settings = get_settings()
+    payload = {"sub": str(user_id), "report": str(schedule_id), "type": "report_unsubscribe"}
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
+def decode_unsubscribe_token(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """Returns (user id, report schedule id) for a valid unsubscribe token."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+        if payload.get("type") != "report_unsubscribe":
+            return None
+        return uuid.UUID(payload["sub"]), uuid.UUID(payload["report"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None

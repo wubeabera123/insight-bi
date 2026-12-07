@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartSpline, Database, History, LayoutDashboard, Lightbulb, LogOut, MessageSquareText } from "lucide-react";
+import { ChartSpline, Database, History, LayoutDashboard, Lightbulb, LogOut, Mail, MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/forecast", label: "Forecast", icon: ChartSpline },
   { href: "/datasets", label: "Datasets", icon: Database },
   { href: "/history", label: "History", icon: History },
+  { href: "/reports", label: "Reports", icon: Mail },
 ];
 
 export function Sidebar() {

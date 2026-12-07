@@ -244,3 +244,34 @@ export interface SourceTable {
   qualified: string;
   rows_estimate: number | null;
 }
+
+// ---------- Scheduled email reports ----------
+
+export type Frequency = "daily" | "weekly" | "monthly";
+
+export interface Recipient {
+  id: string;
+  email: string;
+  full_name: string;
+}
+
+export interface ReportInput {
+  name: string;
+  frequency: Frequency;
+  hour: number; // local hour in `timezone`
+  weekday: number | null; // weekly: 0 = Monday
+  day_of_month: number | null; // monthly: 1-28
+  timezone: string;
+  tile_ids: string[]; // empty = every dashboard tile
+  recipient_ids: string[];
+  enabled: boolean;
+}
+
+export interface Report extends Omit<ReportInput, "recipient_ids"> {
+  id: string;
+  schedule: string; // "Every Monday at 08:00 (Africa/Addis_Ababa)"
+  recipients: Recipient[];
+  next_run_at: string | null;
+  last_sent_at: string | null;
+  last_error: string | null;
+}

@@ -1,14 +1,40 @@
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import ask, auth, connections, dashboard, datasets, health, insights
+from app.api.routes import ask, auth, connections, dashboard, datasets, health, insights, reports
 from app.core.config import get_settings
+from app.db.session import SessionLocal
+from app.services.reports import run_due_reports
 
 settings = get_settings()
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+
+def _report_loop(stop: threading.Event, interval: int) -> None:
+    """Sends due scheduled reports every `interval` seconds while the API runs."""
+    while not stop.wait(interval):
+        try:
+            with SessionLocal() as db:
+                run_due_reports(db)
+        except Exception:  # keep the loop alive; the next tick tries again
+            logging.getLogger("insightbi.reports").exception("Scheduled report check failed")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = threading.Event()
+    if settings.report_check_interval_seconds > 0:
+        threading.Thread(
+            target=_report_loop, args=(stop, settings.report_check_interval_seconds), daemon=True
+        ).start()
+    yield
+    stop.set()
+
+
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 
 if settings.is_production and settings.email_backend == "console":
     logging.getLogger("insightbi").warning(
@@ -35,3 +61,4 @@ app.include_router(ask.router, prefix="/api")
 app.include_router(insights.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
+app.include_router(reports.router, prefix="/api")

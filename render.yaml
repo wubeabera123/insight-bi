@@ -53,3 +53,10 @@ services:
         value: "5"
       - key: MAX_UPLOAD_MB
         value: "5"
+      # Scheduled email reports: GitHub Actions calls /api/reports/run-due every 15 minutes
+      # with this secret (also set it as the repo secret CRON_SECRET). While the API is
+      # awake it also checks by itself every 5 minutes.
+      - key: CRON_SECRET
+        sync: false # a long random string
+      - key: REPORT_CHECK_INTERVAL_SECONDS
+        value: "300"
