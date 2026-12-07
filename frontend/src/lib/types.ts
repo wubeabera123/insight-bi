@@ -104,6 +104,7 @@ export interface QueryLog {
   attempts: number;
   duration_ms: number;
   model: string;
+  dataset_ids: string[]; // datasets the question was about
   created_at: string;
 }
 

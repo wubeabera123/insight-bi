@@ -56,16 +56,13 @@ def history(
     db: DbSession,
     membership: CurrentMembership,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    dataset_id: uuid.UUID | None = None,
 ) -> list[QueryLog]:
-    """Recent questions asked in your organization."""
-    return list(
-        db.scalars(
-            select(QueryLog)
-            .where(QueryLog.organization_id == membership.organization_id)
-            .order_by(QueryLog.created_at.desc())
-            .limit(limit)
-        )
-    )
+    """Recent questions asked in your organization; pass `dataset_id` for one dataset's questions."""
+    query = select(QueryLog).where(QueryLog.organization_id == membership.organization_id)
+    if dataset_id is not None:
+        query = query.where(QueryLog.dataset_ids.contains([str(dataset_id)]))  # uses the GIN index
+    return list(db.scalars(query.order_by(QueryLog.created_at.desc()).limit(limit)))
 
 
 @router.post("/{log_id}/explain", response_model=ExplainResponse)

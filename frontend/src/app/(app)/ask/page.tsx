@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
+import { DatasetFilter, newestFirst as sortNewestFirst } from "@/components/dataset-filter";
 import { ResultChart } from "@/components/result-chart";
 import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui";
@@ -193,7 +194,7 @@ function AskPageContent() {
   // Which dataset to ask about: "" = all of them. Opened from the Datasets page as /ask?dataset=<id>.
   const [scope, setScope] = useState(searchParams.get("dataset") ?? "");
   const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
-  const newestFirst = [...(datasets.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const newestFirst = sortNewestFirst(datasets.data);
   const scopeDataset = newestFirst.find((d) => d.id === scope);
   const activeScope = scopeDataset ? scope : ""; // ignore an id that isn't (or is no longer) ours
 
@@ -235,25 +236,7 @@ function AskPageContent() {
         </div>
       )}
 
-      {newestFirst.length > 1 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Dataset to ask about">
-          <span className="text-xs text-text-muted">Ask about:</span>
-          {[{ id: "", name: "All datasets" }, ...newestFirst].map((d) => (
-            <button
-              key={d.id || "all"}
-              type="button"
-              role="radio"
-              aria-checked={activeScope === d.id}
-              onClick={() => setScope(d.id)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                activeScope === d.id ? "border-accent bg-accent-soft text-accent" : "border-border text-text-secondary hover:text-text"
-              }`}
-            >
-              {d.name}
-            </button>
-          ))}
-        </div>
-      )}
+      <DatasetFilter datasets={newestFirst} value={activeScope} onChange={setScope} label="Ask about" />
 
       <form
         onSubmit={(e) => {

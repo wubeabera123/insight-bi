@@ -101,3 +101,15 @@ def validate_sql(sql: str, allowed_tables: set[str], max_rows: int) -> str:
                 tree = tree.limit(max_rows)  # non-numeric LIMIT -> replace it
 
     return tree.sql(dialect="postgres")
+
+
+def referenced_tables(sql: str | None) -> set[str]:
+    """Names of the real tables a query reads (CTE names excluded). Empty if it can't be parsed."""
+    if not sql:
+        return set()
+    try:
+        tree = sqlglot.parse_one(sql, read="postgres")
+    except SqlglotError:
+        return set()
+    ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
+    return {t.name.lower() for t in tree.find_all(exp.Table) if t.name and t.name.lower() not in ctes}

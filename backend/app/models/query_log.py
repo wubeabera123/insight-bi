@@ -1,6 +1,7 @@
 import uuid
 
 from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -19,10 +20,12 @@ class QueryLog(IdMixin, TimestampMixin, Base):
     )
     question: Mapped[str] = mapped_column(Text)
     sql: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20))  # success | failed | cannot_answer
+    status: Mapped[str] = mapped_column(String(20))  # success | failed | cannot_answer | about_data | off_topic
     error: Mapped[str | None] = mapped_column(Text)
     explanation: Mapped[str | None] = mapped_column(Text)
     row_count: Mapped[int | None] = mapped_column(Integer)
     attempts: Mapped[int] = mapped_column(Integer)
     duration_ms: Mapped[int] = mapped_column(Integer)
     model: Mapped[str] = mapped_column(String(100))
+    # Datasets the question was about (the chosen one, or the tables its SQL read), as id strings.
+    dataset_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)

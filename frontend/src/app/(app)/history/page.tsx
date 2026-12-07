@@ -1,14 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { Database, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
+import { DatasetFilter, newestFirst } from "@/components/dataset-filter";
 import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatDuration, formatNumber } from "@/lib/format";
-import type { AskStatus, QueryLog } from "@/lib/types";
+import type { AskStatus, Dataset, QueryLog } from "@/lib/types";
 
 const STATUS: Record<AskStatus, { label: string; tone: "success" | "danger" | "warning" | "accent" | "neutral" }> = {
   success: { label: "Answered", tone: "success" },
@@ -19,19 +21,28 @@ const STATUS: Record<AskStatus, { label: string; tone: "success" | "danger" | "w
 };
 
 export default function HistoryPage() {
+  const [datasetId, setDatasetId] = useState(""); // "" = all datasets
+  const datasets = useQuery({ queryKey: ["datasets"], queryFn: () => api<Dataset[]>("/datasets") });
+  const ordered = newestFirst(datasets.data);
+  const names = new Map(ordered.map((d) => [d.id, d.name]));
   const { data, isLoading, error } = useQuery({
-    queryKey: ["history"],
-    queryFn: () => api<QueryLog[]>("/ask/history?limit=50"),
+    queryKey: ["history", datasetId],
+    queryFn: () => api<QueryLog[]>(`/ask/history?limit=50${datasetId ? `&dataset_id=${datasetId}` : ""}`),
   });
 
   return (
     <>
       <PageHeader title="History" description="Recent questions asked in your organization." />
+      <DatasetFilter datasets={ordered} value={datasetId} onChange={setDatasetId} label="Show questions about" />
       {isLoading && <Spinner label="Loading history…" />}
       {error && <Alert>{error.message}</Alert>}
       {data && data.length === 0 && (
         <Card className="text-center text-sm text-text-secondary">
-          No questions yet. <Link href="/ask" className="font-medium text-accent hover:underline">Ask your first one</Link>.
+          {datasetId ? `No questions about "${names.get(datasetId)}" yet. ` : "No questions yet. "}
+          <Link href={datasetId ? `/ask?dataset=${datasetId}` : "/ask"} className="font-medium text-accent hover:underline">
+            Ask one
+          </Link>
+          .
         </Card>
       )}
       <div className="space-y-3">
@@ -44,6 +55,13 @@ export default function HistoryPage() {
                   <p className="font-medium">{log.question}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
                     <Badge tone={s.tone}>{s.label}</Badge>
+                    {(log.dataset_ids ?? [])
+                      .filter((id) => names.has(id))
+                      .map((id) => (
+                        <Badge key={id} tone="neutral">
+                          <Database className="size-3" aria-hidden /> {names.get(id)}
+                        </Badge>
+                      ))}
                     <span>{formatDate(log.created_at)}</span>
                     <span>·</span>
                     <span>{formatDuration(log.duration_ms)}</span>
@@ -62,7 +80,9 @@ export default function HistoryPage() {
                   </div>
                 </div>
                 <Link
-                  href={`/ask?q=${encodeURIComponent(log.question)}`}
+                  href={`/ask?q=${encodeURIComponent(log.question)}${
+                    log.dataset_ids?.length === 1 && names.has(log.dataset_ids[0]) ? `&dataset=${log.dataset_ids[0]}` : ""
+                  }`}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text"
                 >
                   <RotateCcw className="size-3.5" aria-hidden /> Ask again

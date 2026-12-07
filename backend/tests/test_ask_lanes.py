@@ -37,9 +37,9 @@ def no_database(monkeypatch):
     monkeypatch.setattr(ask, "_load_datasets", lambda db, membership, dataset_id=None: [SALES])
 
 
-def run(llm, question="q"):
+def run(llm, question="q", dataset_id=None):
     membership = Membership(user_id=uuid.uuid4(), organization_id=uuid.uuid4())
-    return ask.ask_question(None, membership, question, explain=False, llm=llm, log=False)
+    return ask.ask_question(None, membership, question, explain=False, llm=llm, log=False, dataset_id=dataset_id)
 
 
 def test_question_about_the_data_is_described_not_queried():
@@ -78,3 +78,39 @@ def test_prompt_offers_both_lanes():
     run(llm)
     system = llm.calls[0][0]["content"]
     assert "ABOUT_DATA" in system and "OFF_TOPIC" in system and "CANNOT_ANSWER" in system
+
+
+# ---------- which datasets a question belongs to (History filter) ----------
+
+PRODUCTS = Dataset(id=uuid.uuid4(), name="Products", table_name="products", schema_name="s",
+                   source_filename="products.xlsx", row_count=20, columns=[])
+
+
+def test_referenced_tables_reads_real_tables_not_ctes():
+    from app.ai.sql_guard import referenced_tables
+
+    sql = "WITH m AS (SELECT * FROM sales) SELECT p.name FROM m JOIN products p ON p.name = m.product"
+    assert referenced_tables(sql) == {"sales", "products"}
+    assert referenced_tables("not sql at all ((") == set()
+
+
+def test_a_join_belongs_to_both_datasets():
+    result = ask.AskResult(question="q", status="success", sql="SELECT * FROM sales s JOIN products p ON p.id = s.pid")
+    assert set(ask._datasets_used(result, [SALES, PRODUCTS], None)) == {str(SALES.id), str(PRODUCTS.id)}
+
+
+def test_chosen_dataset_wins_even_without_sql():
+    result = ask.AskResult(question="q", status="cannot_answer")
+    assert ask._datasets_used(result, [SALES, PRODUCTS], SALES.id) == [str(SALES.id)]
+
+
+def test_about_data_belongs_to_every_described_dataset_and_off_topic_to_none():
+    about = ask.AskResult(question="q", status="about_data")
+    assert len(ask._datasets_used(about, [SALES, PRODUCTS], None)) == 2
+    off = ask.AskResult(question="q", status="off_topic")
+    assert ask._datasets_used(off, [SALES, PRODUCTS], None) == []
+
+
+def test_scoped_question_records_its_dataset():
+    result = run(ScriptedLLM("OFF_TOPIC"), dataset_id=SALES.id)
+    assert result.dataset_ids == [str(SALES.id)]

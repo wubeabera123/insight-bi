@@ -40,6 +40,7 @@ class QueryLogOut(BaseModel):
     attempts: int
     duration_ms: int
     model: str
+    dataset_ids: list[str] = []
     created_at: datetime
 
 

@@ -14,7 +14,7 @@ from app.ai import prompts
 from app.ai.executor import QueryExecutionError, ensure_reader_role, execute_readonly
 from app.ai.llm import LLMClient, LLMError
 from app.ai.schema_context import build_schema_context, profile_columns
-from app.ai.sql_guard import UnsafeSQLError, extract_sql, validate_sql
+from app.ai.sql_guard import UnsafeSQLError, extract_sql, referenced_tables, validate_sql
 from app.core.config import get_settings
 from app.models import Dataset, Membership, QueryLog
 
@@ -45,6 +45,7 @@ class AskResult:
     attempts: int = 0
     duration_ms: int = 0
     model: str = ""
+    dataset_ids: list[str] = field(default_factory=list)  # what the question was about
 
 
 def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
@@ -140,6 +141,7 @@ def ask_question(
         result.explanation = _explain(llm, question, result.columns, result.rows)
 
     result.duration_ms = int((time.perf_counter() - started) * 1000)
+    result.dataset_ids = _datasets_used(result, datasets, dataset_id)
     if not log:
         return result
     entry = QueryLog(
@@ -154,11 +156,25 @@ def ask_question(
         attempts=result.attempts,
         duration_ms=result.duration_ms,
         model=result.model,
+        dataset_ids=result.dataset_ids,
     )
     db.add(entry)
     db.commit()
     result.id = entry.id
     return result
+
+
+def _datasets_used(result: AskResult, datasets: list[Dataset], chosen: uuid.UUID | None) -> list[str]:
+    """For filtering History: the chosen dataset, else the tables the SQL read
+    (a sales+products join belongs to both), else every dataset an about-data answer described."""
+    if chosen is not None:
+        return [str(chosen)]
+    if result.sql:
+        tables = referenced_tables(result.sql)
+        return [str(d.id) for d in datasets if d.table_name in tables]
+    if result.status == "about_data":
+        return [str(d.id) for d in datasets]
+    return []
 
 
 def _lane(reply: str) -> str:
