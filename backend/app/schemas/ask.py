@@ -25,6 +25,7 @@ class AskResponse(BaseModel):
     attempts: int
     duration_ms: int
     model: str
+    examples_used: int = 0  # verified (thumbs-up) answers the AI learned from for this question
 
 
 class QueryLogOut(BaseModel):
@@ -42,6 +43,19 @@ class QueryLogOut(BaseModel):
     model: str
     dataset_ids: list[str] = []
     created_at: datetime
+    feedback: Literal["up", "down"] | None = None
+    feedback_note: str | None = None
+
+
+class FeedbackIn(BaseModel):
+    rating: Literal["up", "down"] | None = Field(description="'up' = correct, 'down' = wrong, null = clear")
+    note: str | None = Field(default=None, max_length=500, description="What was wrong (thumbs-down only)")
+
+
+class FeedbackOut(BaseModel):
+    id: uuid.UUID
+    feedback: Literal["up", "down"] | None
+    feedback_note: str | None
 
 
 class ExplainResponse(BaseModel):

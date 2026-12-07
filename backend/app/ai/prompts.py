@@ -48,7 +48,18 @@ Format money with thousands separators and the currency (e.g. ETB 1,234,567).
 Do not mention SQL, tables or columns. Do not invent numbers that are not in the result."""
 
 
-def sql_messages(schema_context: str, question: str, today: date) -> list[dict[str, str]]:
+EXAMPLES_PROMPT = """
+
+Verified examples: questions from this company whose answers users marked correct.
+Reuse their conventions (which columns mean what, how periods are defined) when they fit
+the new question; ignore them when they don't.
+{examples}"""
+
+
+def sql_messages(
+    schema_context: str, question: str, today: date, examples: list[tuple[str, str]] | None = None
+) -> list[dict[str, str]]:
+    """`examples` are (question, sql) pairs users marked correct (see services/feedback.py)."""
     system = SQL_SYSTEM_PROMPT.format(
         today=today.isoformat(),
         cannot=CANNOT_ANSWER,
@@ -56,6 +67,9 @@ def sql_messages(schema_context: str, question: str, today: date) -> list[dict[s
         off_topic=OFF_TOPIC,
         schema=schema_context,
     )
+    if examples:
+        shown = "\n\n".join(f"Question: {q}\n```sql\n{sql}\n```" for q, sql in examples)
+        system += EXAMPLES_PROMPT.format(examples=shown)
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": question},

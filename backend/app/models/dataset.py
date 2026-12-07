@@ -32,3 +32,8 @@ class Dataset(IdMixin, TimestampMixin, Base):
     row_count: Mapped[int] = mapped_column(Integer)
     # [{"name": "total_etb", "original_name": "Total (ETB)", "type": "number"}, ...]
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # Set when imported from a connected database (None = uploaded file): sync re-reads it.
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("data_connections.id", ondelete="SET NULL"), index=True
+    )
+    source_table: Mapped[str | None] = mapped_column(String(255))  # e.g. "public.orders"

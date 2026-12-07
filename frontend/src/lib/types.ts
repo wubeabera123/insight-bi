@@ -62,6 +62,9 @@ export interface Dataset {
   row_count: number;
   columns: ColumnInfo[];
   created_at: string;
+  connection_id?: string | null; // set when imported from a connected database
+  source_table?: string | null;
+  updated_at?: string | null;
 }
 
 export interface DatasetPreview {
@@ -85,7 +88,10 @@ export interface AskResponse {
   attempts: number;
   duration_ms: number;
   model: string;
+  examples_used: number; // 👍 answers the AI followed as examples
 }
+
+export type Feedback = "up" | "down";
 
 export interface Suggestion {
   question: string;
@@ -106,6 +112,8 @@ export interface QueryLog {
   model: string;
   dataset_ids: string[]; // datasets the question was about
   created_at: string;
+  feedback: Feedback | null;
+  feedback_note: string | null;
 }
 
 // ---------- Insights: "why did X change?" ----------
@@ -211,4 +219,28 @@ export interface TileData {
   row_count: number;
   truncated: boolean;
   refreshed_at: string;
+}
+
+// ---------- Database connections ----------
+
+export interface DbConnection {
+  id: string;
+  name: string;
+  kind: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  ssl_mode: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  dataset_count: number;
+}
+
+export interface SourceTable {
+  schema: string;
+  name: string;
+  qualified: string;
+  rows_estimate: number | null;
 }

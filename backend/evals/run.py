@@ -226,7 +226,8 @@ def main() -> None:
             gold = execute_readonly(org.id, case["gold_sql"].format(**tables), 1000, 30_000)
         try:
             result = ask_question(
-                db, membership, question, explain=False, llm=llm, today=EVAL_TODAY, log=False
+                db, membership, question, explain=False, llm=llm, today=EVAL_TODAY, log=False,
+                learn=False,  # measure the model + prompt alone, not the demo's thumbs-up history
             )
             correct, reason = score(case, result, gold)
             sql, attempts, duration = result.sql, result.attempts, result.duration_ms / 1000

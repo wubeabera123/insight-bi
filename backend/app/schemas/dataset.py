@@ -25,6 +25,9 @@ class DatasetOut(BaseModel):
     row_count: int
     columns: list[ColumnInfo]
     created_at: datetime
+    connection_id: uuid.UUID | None = None  # set when imported from a connected database
+    source_table: str | None = None
+    updated_at: datetime | None = None  # last sync for database imports
 
 
 class DatasetPreview(BaseModel):

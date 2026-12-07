@@ -76,6 +76,20 @@ The "Continue with Google" button appears automatically. The browser receives a 
 the backend verifies its signature, audience, issuer, expiry and `email_verified` before issuing its own JWT.
 New Google users get their own workspace; an existing account with the same verified email is linked.
 
+## Connect a company database
+Owners and admins can connect a **PostgreSQL** database on the Datasets page, pick tables, and import them.
+Tables are **copied** into the organization's schema (like a BI "extract") and refreshed with **Sync now**, so every
+feature (Ask, Insights, Forecast, Dashboard) works on them unchanged, and AI-written SQL never runs on the
+company's production database.
+
+| Safeguard | How |
+|---|---|
+| Read-only | Source sessions run with `default_transaction_read_only=on` and a statement timeout |
+| Credentials | Password encrypted at rest (Fernet); never returned by the API |
+| SSRF | Hosts resolving to private/internal addresses are refused outside development; we connect to the exact IP we checked (no DNS rebinding) |
+| Injection | Only tables the database itself lists can be imported, always quoted as identifiers |
+| Stable ids | Sync replaces rows in place: dashboard tiles and History keep working |
+
 ## Two lanes: data questions and questions about the data
 The same AI call that writes SQL also recognizes two other kinds of question:
 
@@ -207,8 +221,8 @@ docker-compose.yml     # db + backend
 
 ### Next: features for companies (in order)
 - [x] Saved questions & dashboard (tiles refresh by re-running saved SQL; no AI cost)
-- [ ] Live database connections (PostgreSQL / MySQL / SQL Server, read-only)
-- [ ] Answer feedback (👍/👎) feeding the evaluation set
+- [x] Database connections: PostgreSQL import + Sync now (MySQL / SQL Server next)
+- [x] Answer feedback (👍/👎): liked answers become few-shot examples for similar questions; History filter by rating
 - [ ] Scheduled email reports
 - [ ] Alerts (e.g. daily revenue drops > 20%)
 - [ ] Team management: invite by email, roles, remove members

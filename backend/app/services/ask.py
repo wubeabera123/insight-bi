@@ -17,6 +17,7 @@ from app.ai.schema_context import build_schema_context, profile_columns
 from app.ai.sql_guard import UnsafeSQLError, extract_sql, referenced_tables, validate_sql
 from app.core.config import get_settings
 from app.models import Dataset, Membership, QueryLog
+from app.services.feedback import verified_examples
 
 MAX_ATTEMPTS = 2  # first try + one self-correction
 
@@ -46,6 +47,7 @@ class AskResult:
     duration_ms: int = 0
     model: str = ""
     dataset_ids: list[str] = field(default_factory=list)  # what the question was about
+    examples_used: int = 0  # verified (thumbs-up) answers shown to the AI as examples
 
 
 def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
@@ -76,6 +78,7 @@ def ask_question(
     today: date | None = None,  # evaluations pin this so "last month" is reproducible
     log: bool = True,  # evaluations don't write to the organization's history
     dataset_id: uuid.UUID | None = None,  # answer only from this dataset
+    learn: bool = True,  # use the organization's thumbs-up answers as examples (evals turn it off)
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
@@ -84,8 +87,11 @@ def ask_question(
     datasets = _load_datasets(db, membership, dataset_id)
     allowed_tables = {d.table_name for d in datasets}
     schema_context = build_schema_context(datasets)
-    messages = prompts.sql_messages(schema_context, question, today or date.today())
-    result = AskResult(question=question, status="failed", model=llm.model)
+    examples = verified_examples(db, membership.organization_id, question, allowed_tables) if learn else []
+    messages = prompts.sql_messages(
+        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples]
+    )
+    result = AskResult(question=question, status="failed", model=llm.model, examples_used=len(examples))
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result.attempts = attempt

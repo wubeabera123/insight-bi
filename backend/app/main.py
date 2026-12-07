@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import ask, auth, dashboard, datasets, health, insights
+from app.api.routes import ask, auth, connections, dashboard, datasets, health, insights
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -34,3 +34,4 @@ app.include_router(datasets.router, prefix="/api")
 app.include_router(ask.router, prefix="/api")
 app.include_router(insights.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
+app.include_router(connections.router, prefix="/api")

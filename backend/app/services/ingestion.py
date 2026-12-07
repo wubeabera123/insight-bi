@@ -148,41 +148,29 @@ def _unique_table_name(db: Session, organization_id: uuid.UUID, base: str) -> st
     return name
 
 
-def ingest_file(
-    db: Session,
-    membership: Membership,
-    filename: str,
-    content: bytes,
-    name: str | None = None,
-) -> Dataset:
-    df = read_file(filename, content)
+def prepare_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
+    """Shared by uploads and database imports: validate, clean names, detect types."""
     df = df.dropna(how="all")  # drop fully blank rows
     if df.empty or len(df.columns) == 0:
-        raise IngestionError("The file has no data rows")
+        raise IngestionError("The data has no rows")
     if len(df.columns) > MAX_COLUMNS:
         raise IngestionError(f"Too many columns (max {MAX_COLUMNS})")
     if len(df) > MAX_ROWS:
         raise IngestionError(f"Too many rows (max {MAX_ROWS:,})")
-
     original_names = [str(c) for c in df.columns]
     df.columns = clean_column_names(original_names)
     df, labels, sql_types = infer_types(df)
     for meta, original in zip(labels, original_names):
         meta["original_name"] = original
+    return df, labels, sql_types
 
-    org_id = membership.organization_id
-    display_name = (name or Path(filename).stem).strip()[:200] or "Dataset"
-    schema = assert_identifier(org_schema_name(org_id))
-    table = assert_identifier(
-        _unique_table_name(db, org_id, to_identifier(display_name, "dataset"))
-    )
 
-    # Schema, table, rows and metadata are created in ONE transaction:
-    # if anything fails, nothing is left half-written.
-    conn = db.connection()
+def _write_table(conn, organization_id: uuid.UUID, table: str, df: pd.DataFrame, sql_types: dict, labels: list[dict]) -> list[dict]:
+    """Creates <org schema>.<table> from the dataframe, grants the read-only role, profiles columns."""
+    schema = assert_identifier(org_schema_name(organization_id))
     conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
     df.to_sql(
-        table,
+        assert_identifier(table),
         conn,
         schema=schema,
         index=False,
@@ -191,23 +179,69 @@ def ingest_file(
         method="multi",
         chunksize=max(1, 60_000 // len(df.columns)),  # stay under Postgres' param limit
     )
-    ensure_reader_role(conn, org_id)  # AI queries run as this read-only role
-    labels = profile_columns(conn, schema, table, labels)  # sample values for the LLM
+    ensure_reader_role(conn, organization_id)  # AI queries run as this read-only role
+    return profile_columns(conn, schema, table, labels)  # sample values for the LLM
 
+
+def ingest_dataframe(
+    db: Session,
+    membership: Membership,
+    df: pd.DataFrame,
+    name: str,
+    source_label: str,
+    connection_id: uuid.UUID | None = None,
+    source_table: str | None = None,
+) -> Dataset:
+    """Turns a dataframe (from a file or a connected database) into a new dataset.
+    Schema, table, rows and metadata are created in ONE transaction: if anything
+    fails, nothing is left half-written."""
+    df, labels, sql_types = prepare_dataframe(df)
+    org_id = membership.organization_id
+    display_name = name.strip()[:200] or "Dataset"
+    table = assert_identifier(_unique_table_name(db, org_id, to_identifier(display_name, "dataset")))
+    labels = _write_table(db.connection(), org_id, table, df, sql_types, labels)
     dataset = Dataset(
         organization_id=org_id,
         created_by_id=membership.user_id,
         name=display_name,
-        schema_name=schema,
+        schema_name=org_schema_name(org_id),
         table_name=table,
-        source_filename=filename[:255],
+        source_filename=source_label[:255],
         row_count=len(df),
         columns=labels,
+        connection_id=connection_id,
+        source_table=source_table,
     )
     db.add(dataset)
     db.commit()
     db.refresh(dataset)
     return dataset
+
+
+def replace_dataset_data(db: Session, dataset: Dataset, df: pd.DataFrame) -> Dataset:
+    """Sync: swaps in fresh rows but keeps the dataset (same id and table name), so dashboard
+    tiles, History filters and saved questions keep working. One transaction."""
+    df, labels, sql_types = prepare_dataframe(df)
+    conn = db.connection()
+    schema = assert_identifier(dataset.schema_name)
+    table = assert_identifier(dataset.table_name)
+    conn.execute(text(f'DROP TABLE IF EXISTS "{schema}"."{table}"'))
+    dataset.columns = _write_table(conn, dataset.organization_id, table, df, sql_types, labels)
+    dataset.row_count = len(df)
+    db.commit()
+    db.refresh(dataset)
+    return dataset
+
+
+def ingest_file(
+    db: Session,
+    membership: Membership,
+    filename: str,
+    content: bytes,
+    name: str | None = None,
+) -> Dataset:
+    df = read_file(filename, content)
+    return ingest_dataframe(db, membership, df, name or Path(filename).stem, filename)
 
 
 def preview_rows(db: Session, dataset: Dataset, limit: int) -> list[dict]:

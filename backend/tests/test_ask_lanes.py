@@ -35,6 +35,7 @@ class ScriptedLLM:
 @pytest.fixture(autouse=True)
 def no_database(monkeypatch):
     monkeypatch.setattr(ask, "_load_datasets", lambda db, membership, dataset_id=None: [SALES])
+    monkeypatch.setattr(ask, "verified_examples", lambda *args, **kwargs: [])
 
 
 def run(llm, question="q", dataset_id=None):

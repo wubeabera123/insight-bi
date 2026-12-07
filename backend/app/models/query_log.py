@@ -1,6 +1,8 @@
 import uuid
 
-from sqlalchemy import ForeignKey, Integer, String, Text
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,3 +31,9 @@ class QueryLog(IdMixin, TimestampMixin, Base):
     model: Mapped[str] = mapped_column(String(100))
     # Datasets the question was about (the chosen one, or the tables its SQL read), as id strings.
     dataset_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # User feedback on the answer: "up" (correct) or "down" (wrong). Answers marked "up"
+    # become verified examples the SQL prompt learns from (see services/feedback.py).
+    feedback: Mapped[str | None] = mapped_column(String(10))
+    feedback_note: Mapped[str | None] = mapped_column(Text)  # "what was wrong?"
+    feedback_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookOpen, CircleCheck, CircleHelp, CircleX, MessageCircleOff, Send, Sparkles } from "lucide-react";
+import { BookOpen, CircleCheck, CircleHelp, CircleX, GraduationCap, MessageCircleOff, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { AnswerFeedback } from "@/components/answer-feedback";
 import { DataTable } from "@/components/data-table";
 import { DatasetFilter, newestFirst as sortNewestFirst } from "@/components/dataset-filter";
 import { ResultChart } from "@/components/result-chart";
@@ -115,8 +116,19 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
           <span>self-corrected after {result.attempts - 1} failed attempt</span>
         </>
       )}
+      {result.examples_used > 0 && (
+        <>
+          <span>·</span>
+          <span className="inline-flex items-center gap-1" title="Similar answers your team marked correct were shown to the AI">
+            <GraduationCap className="size-3.5" aria-hidden /> followed {result.examples_used} verified answer
+            {result.examples_used > 1 ? "s" : ""}
+          </span>
+        </>
+      )}
     </div>
   );
+  // Rated per answer; keyed by id so a new answer starts unrated.
+  const feedback = result.id ? <AnswerFeedback key={result.id} logId={result.id} /> : null;
 
   if (result.status === "about_data") {
     return (
@@ -133,6 +145,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
             </div>
           </div>
         </Card>
+        {feedback}
       </div>
     );
   }
@@ -154,6 +167,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
           {result.error ?? "Try rephrasing, or upload a dataset that contains this information."}
         </Alert>
         <AvailableColumns datasets={datasets} />
+        {feedback}
       </div>
     );
   }
@@ -164,6 +178,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
         {meta}
         <Alert title="The AI could not produce a working query">{result.error}</Alert>
         {result.sql && <SqlBlock sql={result.sql} defaultOpen />}
+        {feedback}
       </div>
     );
   }
@@ -188,6 +203,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
         </div>
       )}
       {result.sql && <SqlBlock sql={result.sql} />}
+      {feedback}
     </div>
   );
 }

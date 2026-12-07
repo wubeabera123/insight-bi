@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     query_max_rows: int = 1000
     query_timeout_ms: int = 10_000
 
+    # Database connections: may users connect to private/internal addresses (10.x, 192.168.x,
+    # localhost...)? Unset = only in development. Never in production: that would let anyone
+    # probe the server's own network (SSRF).
+    allow_private_db_hosts: bool | None = None
+
     # Public-demo protection (0 = unlimited). Each AI call costs the LLM provider's quota.
     ai_requests_per_minute: int = 0
     ai_requests_per_day: int = 0
@@ -84,6 +89,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def private_db_hosts_allowed(self) -> bool:
+        if self.allow_private_db_hosts is not None:
+            return self.allow_private_db_hosts
+        return self.environment == "development"
 
 
 @lru_cache

@@ -5,6 +5,7 @@ import { FileSpreadsheet, MessageSquareText, Trash2, Upload } from "lucide-react
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { ConnectionsPanel } from "@/components/connections-panel";
 import { Alert, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -95,7 +96,10 @@ export default function DatasetsPage() {
     <>
       <PageHeader title="Datasets" description="The data your questions are answered from." />
       {canManage ? (
-        <UploadCard />
+        <>
+          <UploadCard />
+          <ConnectionsPanel />
+        </>
       ) : (
         <div className="mb-6"><Alert kind="info">Only owners and admins can upload or delete datasets.</Alert></div>
       )}
