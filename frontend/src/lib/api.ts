@@ -105,3 +105,27 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/** A `?next=` value that is safe to redirect to: only paths on this site ("/x", never "//evil.com"). */
+export function safeNext(value: string | null | undefined): string | null {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : null;
+}
+
+/** Downloads a file from the API (with auth headers, so a plain link can't do it). */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = session.getToken();
+  const orgId = session.getOrgId();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (orgId) headers["X-Organization-Id"] = orgId;
+  const response = await fetch(`${API_URL}/api${path}`, { headers });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(errorMessage(data, `Download failed (${response.status})`), response.status);
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+  URL.revokeObjectURL(url);
+}

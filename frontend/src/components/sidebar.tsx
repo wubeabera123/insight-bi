@@ -1,6 +1,8 @@
 "use client";
 
-import { ChartSpline, Database, History, LayoutDashboard, Lightbulb, LogOut, Mail, MessageSquareText } from "lucide-react";
+import {
+  Bell, BookA, ChartSpline, Database, History, LayoutDashboard, Lightbulb, LogOut, Mail, MessageSquareText, ScrollText, Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,6 +18,10 @@ const NAV = [
   { href: "/datasets", label: "Datasets", icon: Database },
   { href: "/history", label: "History", icon: History },
   { href: "/reports", label: "Reports", icon: Mail },
+  { href: "/alerts", label: "Alerts", icon: Bell },
+  { href: "/glossary", label: "Glossary", icon: BookA },
+  { href: "/team", label: "Team", icon: Users },
+  { href: "/audit", label: "Audit log", icon: ScrollText, managersOnly: true },
 ];
 
 export function Sidebar() {
@@ -56,7 +62,7 @@ export function Sidebar() {
       )}
 
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.filter((n) => !n.managersOnly || currentOrg?.role === "owner" || currentOrg?.role === "admin").map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href);
           return (
             <Link

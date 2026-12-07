@@ -74,21 +74,23 @@ def decode_email_token(token: str) -> tuple[uuid.UUID, str] | None:
         return None
 
 
-def create_unsubscribe_token(user_id: uuid.UUID, schedule_id: uuid.UUID) -> str:
-    """Link in every report email: removes that one recipient from that one report.
-    Long-lived (emails are read late) and only able to do this one thing."""
+
+def create_unsubscribe_token(user_id: uuid.UUID, kind: str, target_id: uuid.UUID) -> str:
+    """Link in every report/alert email: removes that one recipient from that one report
+    or alert (`kind` = "report" | "alert"). Long-lived (emails are read late) and only
+    able to do this one thing."""
     settings = get_settings()
-    payload = {"sub": str(user_id), "report": str(schedule_id), "type": "report_unsubscribe"}
+    payload = {"sub": str(user_id), "kind": kind, "target": str(target_id), "type": "unsubscribe"}
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
 
 
-def decode_unsubscribe_token(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
-    """Returns (user id, report schedule id) for a valid unsubscribe token."""
+def decode_unsubscribe_token(token: str) -> tuple[uuid.UUID, str, uuid.UUID] | None:
+    """Returns (user id, kind, report or alert id) for a valid unsubscribe token."""
     settings = get_settings()
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
-        if payload.get("type") != "report_unsubscribe":
+        if payload.get("type") != "unsubscribe" or payload.get("kind") not in ("report", "alert"):
             return None
-        return uuid.UUID(payload["sub"]), uuid.UUID(payload["report"])
+        return uuid.UUID(payload["sub"]), payload["kind"], uuid.UUID(payload["target"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

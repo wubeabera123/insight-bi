@@ -195,4 +195,4 @@ def test_cron_endpoint_needs_the_secret(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "cron_secret", "s3cret-value")
     assert client.post("/api/reports/run-due", headers={"X-Cron-Secret": "wrong"}).status_code == 404
     r = client.post("/api/reports/run-due", headers={"X-Cron-Secret": "s3cret-value"})
-    assert r.status_code == 200 and r.json() == {"sent": 0}
+    assert r.status_code == 200 and r.json() == {"sent": 0, "alerts_checked": 0}

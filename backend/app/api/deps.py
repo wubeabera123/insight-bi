@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -90,3 +90,38 @@ def ai_rate_limit(membership: CurrentMembership) -> Membership:
 
 
 AIMembership = Annotated[Membership, Depends(ai_rate_limit)]
+
+
+_TARGET_TYPES = {"DataConnection": "connection", "DashboardTile": "tile", "ReportSchedule": "report",
+                 "GlossaryTerm": "glossary_term"}
+
+
+class Auditor:
+    """Records audit events for the current request (who, from which address)."""
+
+    def __init__(self, db: Session, membership: Membership, user: User, ip_address: str | None):
+        # Copied now: a member who leaves deletes `membership` during the request.
+        self.db, self.organization_id, self.user, self.ip_address = db, membership.organization_id, user, ip_address
+
+    def __call__(self, action: str, target: object | None = None, label: str | None = None, **details) -> None:
+        from app.services.audit import record  # avoids an import cycle at startup
+
+        record(
+            self.db, self.organization_id, self.user, action,
+            target_type=_TARGET_TYPES.get(type(target).__name__, type(target).__name__.lower()) if target else None,
+            target_id=getattr(target, "id", None), target_label=label, details=details,
+            ip_address=self.ip_address,
+        )
+
+
+def get_auditor(request: Request, db: DbSession, membership: CurrentMembership) -> Auditor:
+    return Auditor(db, membership, db.get(User, membership.user_id), client_ip(request))
+
+
+def client_ip(request: Request) -> str | None:
+    """The caller's address. Behind a proxy (Render, Vercel) uvicorn's --proxy-headers puts the
+    forwarded address here; X-Forwarded-For itself is never trusted (anyone can send it)."""
+    return request.client.host if request.client else None
+
+
+Audit = Annotated[Auditor, Depends(get_auditor)]

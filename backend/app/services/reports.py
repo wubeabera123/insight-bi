@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.email import EmailError, send_email
 from app.core.security import create_unsubscribe_token, decode_unsubscribe_token
-from app.models import DashboardTile, Membership, Organization, ReportSchedule, User
+from app.models import Alert, DashboardTile, Dataset, Membership, Organization, ReportSchedule, User
+from app.services.access import Restrictions, restrictions_for
 from app.services.dashboard import TileData, TileError, run_tile_for_org
 
 log = logging.getLogger("insightbi.reports")
@@ -227,19 +228,19 @@ def delete_report(db: Session, report: ReportSchedule) -> None:
     db.commit()
 
 
-def unsubscribe(db: Session, token: str) -> ReportSchedule:
-    """Removes the token's recipient from the token's report (clicking twice is fine)."""
+def unsubscribe(db: Session, token: str) -> ReportSchedule | Alert:
+    """Removes the token's recipient from the token's report or alert (clicking twice is fine)."""
     decoded = decode_unsubscribe_token(token)
     if decoded is None:
         raise ReportError("This unsubscribe link is invalid")
-    user_id, report_id = decoded
-    report = db.get(ReportSchedule, report_id)
-    if report is None:
-        raise ReportError("This report no longer exists", 404)
-    if str(user_id) in report.recipient_ids:
-        report.recipient_ids = [r for r in report.recipient_ids if r != str(user_id)]
+    user_id, kind, target_id = decoded
+    target = db.get(ReportSchedule if kind == "report" else Alert, target_id)
+    if target is None:
+        raise ReportError(f"This {kind} no longer exists", 404)
+    if str(user_id) in target.recipient_ids:
+        target.recipient_ids = [r for r in target.recipient_ids if r != str(user_id)]
         db.commit()
-    return report
+    return target
 
 
 # ---------- building and sending ----------
@@ -251,20 +252,28 @@ class Section:
     error: str | None = None
 
 
-def build_sections(db: Session, report: ReportSchedule) -> list[Section]:
+def access_of(db: Session, organization_id: uuid.UUID, users: list[User]) -> dict[uuid.UUID, Restrictions]:
+    """Each person's column restrictions (column-level permissions), for sending them only what they may see."""
+    memberships = {m.user_id: m for m in db.scalars(
+        select(Membership).where(Membership.organization_id == organization_id))}
+    datasets = list(db.scalars(select(Dataset).where(Dataset.organization_id == organization_id)))
+    return {u.id: restrictions_for(memberships[u.id], datasets) for u in users if u.id in memberships}
+
+
+def build_sections(db: Session, report: ReportSchedule, restrictions: Restrictions | None = None) -> list[Section]:
     query = select(DashboardTile).where(DashboardTile.organization_id == report.organization_id)
     if report.tile_ids:
         query = query.where(DashboardTile.id.in_([uuid.UUID(t) for t in report.tile_ids]))
     sections = []
     for tile in db.scalars(query.order_by(DashboardTile.position, DashboardTile.created_at)):
         try:
-            sections.append(Section(tile.title, run_tile_for_org(db, report.organization_id, tile)))
+            sections.append(Section(tile.title, run_tile_for_org(db, report.organization_id, tile, restrictions)))
         except TileError as exc:
             sections.append(Section(tile.title, None, str(exc)))
     return sections
 
 
-def _fmt(value: Any) -> str:
+def format_value(value: Any) -> str:
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -276,7 +285,7 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
-def _is_number(value: Any) -> bool:
+def is_number(value: Any) -> bool:
     return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
 
 
@@ -291,7 +300,8 @@ def render_email(
     settings = get_settings()
     base = settings.frontend_url.rstrip("/")
     dashboard_link = f"{base}/dashboard"
-    unsubscribe_link = f"{base}/unsubscribe?token={create_unsubscribe_token(recipient.id, report.id)}"
+    token = create_unsubscribe_token(recipient.id, "report", report.id)
+    unsubscribe_link = f"{base}/unsubscribe?token={token}"
     when = describe(spec_of(report))
     subject = f"{report.name}: {org_name}, {today:%d %b %Y}"
     e = html.escape
@@ -307,7 +317,7 @@ def render_email(
             continue
         columns, rows = s.data.columns[:EMAIL_COLUMNS], [r[:EMAIL_COLUMNS] for r in s.data.rows[:EMAIL_ROWS]]
         if s.data.row_count == 1 and len(s.data.columns) == 1:  # a single number: show it big
-            value = _fmt(rows[0][0])
+            value = format_value(rows[0][0])
             text_parts += [f"  {value}", ""]
             html_parts.append(f'<p style="margin:0;font-size:28px;font-weight:bold">{e(value)}</p>')
             continue
@@ -316,16 +326,16 @@ def render_email(
             html_parts.append('<p style="margin:0;color:#52555e;font-size:13px">No rows.</p>')
             continue
         for row in rows:
-            text_parts.append("  " + " | ".join(_fmt(v) for v in row))
+            text_parts.append("  " + " | ".join(format_value(v) for v in row))
         # Numbers right-aligned (header too), so digits line up.
-        align = ["right" if _is_number(rows[0][i]) else "left" for i in range(len(columns))]
+        align = ["right" if is_number(rows[0][i]) else "left" for i in range(len(columns))]
         head = "".join(
             f'<th style="text-align:{a};padding:6px 8px;border-bottom:1px solid #e4e6eb;font-size:12px;color:#52555e">{e(_label(c))}</th>'
             for c, a in zip(columns, align)
         )
         body = "".join(
             "<tr>" + "".join(
-                f'<td style="padding:6px 8px;border-bottom:1px solid #f0f1f4;font-size:13px;text-align:{a}">{e(_fmt(v))}</td>'
+                f'<td style="padding:6px 8px;border-bottom:1px solid #f0f1f4;font-size:13px;text-align:{a}">{e(format_value(v))}</td>'
                 for v, a in zip(row, align)
             ) + "</tr>"
             for row in rows
@@ -377,10 +387,16 @@ def deliver(db: Session, report: ReportSchedule) -> tuple[int, list[str]]:
     if not recipients:
         report.last_error = "No recipients: they left the organization, unsubscribed or haven't confirmed their email"
         return 0, [report.last_error]
-    sections = build_sections(db, report)
+    access = access_of(db, report.organization_id, recipients)
+    built: dict[tuple, list[Section]] = {}  # once per group of people who see the same columns
     today = datetime.now(UTC).astimezone(_zone(report.timezone)).date()
     sent, errors = 0, []
     for user in recipients:
+        restrictions = access.get(user.id, Restrictions())
+        key = tuple(sorted((table, tuple(cols)) for table, cols in restrictions.visible.items()))
+        if key not in built:
+            built[key] = build_sections(db, report, restrictions or None)
+        sections = built[key]
         subject, text, body = render_email(org.name if org else "Your organization", report, sections, user, today)
         try:
             send_email(user.email, subject, text, body)

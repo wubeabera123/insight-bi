@@ -56,10 +56,33 @@ the new question; ignore them when they don't.
 {examples}"""
 
 
+DEFINITIONS_PROMPT = """
+
+Company definitions: this company's meaning of these terms. When the question uses one,
+follow the definition exactly (it overrides any general meaning of the word).
+{definitions}"""
+
+
+def definitions_text(definitions: list[tuple[str, str, str | None]]) -> str:
+    """(term, definition, calculation) -> one bullet per term."""
+    lines = []
+    for term, definition, calculation in definitions:
+        line = f"- {term}: {definition.rstrip('. ')}."
+        if calculation:
+            line += f" Calculation: {calculation}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def sql_messages(
-    schema_context: str, question: str, today: date, examples: list[tuple[str, str]] | None = None
+    schema_context: str,
+    question: str,
+    today: date,
+    examples: list[tuple[str, str]] | None = None,
+    definitions: list[tuple[str, str, str | None]] | None = None,
 ) -> list[dict[str, str]]:
-    """`examples` are (question, sql) pairs users marked correct (see services/feedback.py)."""
+    """`examples` are (question, sql) pairs users marked correct (see services/feedback.py);
+    `definitions` are glossary terms relevant to the question (see services/glossary.py)."""
     system = SQL_SYSTEM_PROMPT.format(
         today=today.isoformat(),
         cannot=CANNOT_ANSWER,
@@ -67,6 +90,8 @@ def sql_messages(
         off_topic=OFF_TOPIC,
         schema=schema_context,
     )
+    if definitions:
+        system += DEFINITIONS_PROMPT.format(definitions=definitions_text(definitions))
     if examples:
         shown = "\n\n".join(f"Question: {q}\n```sql\n{sql}\n```" for q, sql in examples)
         system += EXAMPLES_PROMPT.format(examples=shown)
@@ -109,8 +134,13 @@ OFF_TOPIC_MESSAGE = (
 )
 
 
-def about_data_messages(schema_context: str, question: str) -> list[dict[str, str]]:
+def about_data_messages(
+    schema_context: str, question: str, definitions: list[tuple[str, str, str | None]] | None = None
+) -> list[dict[str, str]]:
+    system = ABOUT_DATA_SYSTEM_PROMPT.format(schema=schema_context)
+    if definitions:  # "what does active customer mean here?"
+        system += DEFINITIONS_PROMPT.format(definitions=definitions_text(definitions))
     return [
-        {"role": "system", "content": ABOUT_DATA_SYSTEM_PROMPT.format(schema=schema_context)},
+        {"role": "system", "content": system},
         {"role": "user", "content": question},
     ]

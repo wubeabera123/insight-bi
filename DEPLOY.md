@@ -17,6 +17,7 @@ Commit and push `main` to GitHub. Render and Vercel deploy from the repository.
 2. **Connect** → choose the **direct** connection (turn *Connection pooling* **off**) and copy the string:
    `postgresql://neondb_owner:…@ep-…eu-central-1.aws.neon.tech/neondb?sslmode=require`
    The app converts `postgresql://` to its driver format automatically.
+   The business glossary uses the `vector` extension (pgvector); Neon includes it and the migrations enable it.
 
 ## 2. Backend: Render
 1. Sign up with GitHub → **New → Blueprint** → select the `insight-bi` repository. Render reads [`render.yaml`](render.yaml).
@@ -67,8 +68,8 @@ Render's free tier may block SMTP ports, so emails go out through Brevo's HTTPS 
 If `EMAIL_BACKEND` is left as `console` in production, the backend logs a warning at startup: verification emails would only be
 printed to the Render log.
 
-## 7. Scheduled email reports
-Reports use the same Brevo setup as step 6. The free Render instance sleeps when idle, so it can't wake itself
+## 7. Scheduled email reports and alerts
+Reports and alerts use the same Brevo setup as step 6, and the same scheduler below (one call sends due reports and checks due alerts). The free Render instance sleeps when idle, so it can't wake itself
 up at 08:00: a GitHub Actions workflow (`.github/workflows/scheduled-reports.yml`) calls it every 15 minutes.
 
 1. Make a long random secret, e.g. in PowerShell: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
@@ -81,6 +82,12 @@ up at 08:00: a GitHub Actions workflow (`.github/workflows/scheduled-reports.yml
 Notes: GitHub may start scheduled runs a few minutes late, so a report set for 08:00 arrives around 08:00–08:20.
 GitHub pauses scheduled workflows after 60 days without commits; re-enable it in the Actions tab.
 Brevo's free plan allows 300 emails per day in total (verification emails plus reports).
+
+## 8. Business glossary search by meaning (optional)
+Without settings, glossary terms are found when a question uses the term or a synonym.
+To also find them by meaning ("income after discounts" → *Net revenue*), add to the Render service:
+`EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `EMBEDDING_MODEL=text-embedding-004`
+and `EMBEDDING_API_KEY` (a free Gemini API key). Existing terms get their embeddings at the next question.
 
 ## Checklist after deploying
 - [ ] The login page shows "Waking up the server…" on first load, then the form

@@ -26,6 +26,8 @@ interface AuthState {
   resendVerification(email: string): Promise<string>;
   /** Exchanges Google's ID token for our token. Resolves to true for a brand-new account. */
   loginWithGoogle(credential: string): Promise<boolean>;
+  /** Signs in with a token the API already issued (e.g. after creating an account from an invitation). */
+  signInWithToken(accessToken: string, orgId?: string): void;
   logout(): void;
   switchOrg(id: string): void;
 }
@@ -108,6 +110,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [saveToken],
   );
 
+  const signInWithToken = useCallback(
+    (accessToken: string, newOrgId?: string) => {
+      session.setOrgId(newOrgId ?? null);
+      setOrgId(newOrgId ?? null);
+      saveToken(accessToken);
+    },
+    [saveToken],
+  );
+
   const logout = useCallback(() => {
     session.clear();
     setToken(null);
@@ -125,8 +136,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, logout, switchOrg }),
-    [ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, logout, switchOrg],
+    () => ({ ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, signInWithToken, logout, switchOrg }),
+    [ready, token, me, currentOrg, login, register, verifyEmail, resendVerification, loginWithGoogle, signInWithToken, logout, switchOrg],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

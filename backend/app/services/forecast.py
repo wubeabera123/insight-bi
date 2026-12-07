@@ -23,6 +23,7 @@ from app.ai.executor import execute_readonly
 from app.core.config import get_settings
 from app.core.identifiers import assert_identifier
 from app.models import Dataset, Membership
+from app.services.access import view_of
 from app.services.insights import DATE_TYPES, NUMERIC_TYPES, DatasetNotFound, InsightError
 
 MIN_HISTORY_DAYS = 8 * 7  # weekly seasonality needs several full weeks
@@ -177,6 +178,7 @@ def forecast_metric(
     )
     if dataset is None:
         raise DatasetNotFound()
+    dataset = view_of(membership, dataset)  # restricted columns can't be analysed by those who can't see them
     columns = {c["name"]: c for c in dataset.columns}
     if metric is not None and columns.get(metric, {}).get("type") not in NUMERIC_TYPES:
         raise InsightError(f"'{metric}' is not a numeric column")

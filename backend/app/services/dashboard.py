@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.executor import QueryExecutionError, execute_readonly
 from app.ai.sql_guard import UnsafeSQLError, validate_sql
+from app.services.access import Restrictions, org_restrictions
 from app.core.config import get_settings
 from app.models import DashboardTile, Dataset, Membership, QueryLog, Role
 
@@ -88,10 +89,13 @@ def create_tile(db: Session, membership: Membership, log_id: uuid.UUID, title: s
 
 
 def run_tile(db: Session, membership: Membership, tile: DashboardTile) -> TileData:
-    return run_tile_for_org(db, membership.organization_id, tile)
+    """The tile as this person may see it (restricted columns removed or refused)."""
+    return run_tile_for_org(db, membership.organization_id, tile, org_restrictions(db, membership))
 
 
-def run_tile_for_org(db: Session, organization_id: uuid.UUID, tile: DashboardTile) -> TileData:
+def run_tile_for_org(
+    db: Session, organization_id: uuid.UUID, tile: DashboardTile, restrictions: Restrictions | None = None
+) -> TileData:
     """Re-runs the saved SQL on the latest data, re-checked by the SQL guard every time
     (a dataset deleted since saving makes the query invalid instead of erroring later).
     Takes the organization id so scheduled reports (no signed-in user) can use it too."""
@@ -99,8 +103,12 @@ def run_tile_for_org(db: Session, organization_id: uuid.UUID, tile: DashboardTil
         raise TileError("Tile not found", 404)
     settings = get_settings()
     allowed = set(db.scalars(select(Dataset.table_name).where(Dataset.organization_id == organization_id)))
+    if restrictions and restrictions.blocks(tile.sql, star=False):  # `SELECT *` just loses the hidden columns
+        raise TileError("This tile uses columns you don't have access to", 403)
     try:
         sql = validate_sql(tile.sql, allowed, settings.query_max_rows)
+        if restrictions:
+            sql = restrictions.apply(sql)
         data = execute_readonly(organization_id, sql, settings.query_max_rows, settings.query_timeout_ms)
     except UnsafeSQLError:
         raise TileError("This tile's data is no longer available (was a dataset deleted?)", 409)

@@ -1,18 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
 import { AuthCard } from "@/components/auth-card";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { ResendVerification } from "@/components/resend-verification";
 import { ServerStatus } from "@/components/server-status";
 import { Alert, Button, Field } from "@/components/ui";
-import { ApiError } from "@/lib/api";
+import { ApiError, safeNext } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  // Where to go after logging in, e.g. back to an invitation: /login?next=/invite?token=...
+  const next = safeNext(useSearchParams().get("next"));
   const { login, token, ready } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,8 +23,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (ready && token) router.replace("/ask");
-  }, [ready, token, router]);
+    if (ready && token) router.replace(next ?? "/ask");
+  }, [ready, token, router, next]);
 
   async function signIn(address: string, secret: string) {
     setError(null);
@@ -30,7 +32,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(address, secret);
-      router.replace("/ask");
+      router.replace(next ?? "/ask");
     } catch (err) {
       setError((err as Error).message);
       setUnverified(err instanceof ApiError && err.code === "email_not_verified");
@@ -51,7 +53,7 @@ export default function LoginPage() {
       footer={{ text: "No account yet?", linkText: "Create one", href: "/register" }}
     >
       <ServerStatus />
-      <GoogleSignIn />
+      <GoogleSignIn next={next} />
       <form onSubmit={onSubmit} className="mt-4 space-y-4">
         {error && !unverified && <Alert>{error}</Alert>}
         {unverified && (
@@ -76,5 +78,14 @@ export default function LoginPage() {
         </Button>
       </form>
     </AuthCard>
+  );
+}
+
+export default function LoginPage() {
+  // useSearchParams needs a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

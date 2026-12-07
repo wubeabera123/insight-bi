@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AnswerFeedback } from "@/components/answer-feedback";
+import { ExportMenu } from "@/components/export-menu";
 import { DatasetFilter, newestFirst } from "@/components/dataset-filter";
 import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Card, PageHeader, Spinner } from "@/components/ui";
@@ -109,14 +110,17 @@ export default function HistoryPage() {
                     )}
                   </div>
                 </div>
-                <Link
-                  href={`/ask?q=${encodeURIComponent(log.question)}${
-                    log.dataset_ids?.length === 1 && names.has(log.dataset_ids[0]) ? `&dataset=${log.dataset_ids[0]}` : ""
-                  }`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text"
-                >
-                  <RotateCcw className="size-3.5" aria-hidden /> Ask again
-                </Link>
+                <div className="flex flex-wrap items-start gap-2">
+                  {log.status === "success" && !!log.row_count && <ExportMenu path={`/export/answer/${log.id}`} compact />}
+                  <Link
+                    href={`/ask?q=${encodeURIComponent(log.question)}${
+                      log.dataset_ids?.length === 1 && names.has(log.dataset_ids[0]) ? `&dataset=${log.dataset_ids[0]}` : ""
+                    }`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden /> Ask again
+                  </Link>
+                </div>
               </div>
               {log.explanation && <p className="text-sm text-text-secondary">{log.explanation}</p>}
               {log.error && log.status !== "success" && <p className="text-sm text-text-secondary">{log.error}</p>}

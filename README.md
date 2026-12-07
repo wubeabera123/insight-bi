@@ -176,6 +176,9 @@ docker compose exec backend python -m evals.run --ids best_day  # specific cases
 | Accounts | Email verification before first login (signed 24 h links, rate-limited resend); Google sign-in can't be hijacked by an unverified account using the same email |
 | Data isolation | Each organization's uploads live in their own Postgres schema |
 | SQL guard | Parses SQL into a syntax tree; rejects writes, DDL, multiple statements, unknown/qualified tables, `pg_*` functions |
+| Column permissions | Restricted columns (salary, cost...) are left out of the AI's schema, and every query a member runs is rewritten so restricted tables only expose their visible columns: `SELECT *`, saved tiles, reports and a tricked AI can't read them |
+| Audit log | Every change (data, access, reports, alerts, team) is recorded with who, when and IP; a trigger refuses UPDATE/DELETE on the log; CSV export neutralises spreadsheet formulas |
+| Exports | Any answer or the whole dashboard to Excel (formatted data, native chart, the SQL), PDF (report with charts) or PowerPoint (editable charts, explanation in the notes); re-run on the latest data with column permissions applied; every export is audited |
 | Database | Per-org `NOLOGIN` reader role with SELECT on its own schema only; `READ ONLY` transaction; `statement_timeout` |
 
 ## Tests
@@ -224,12 +227,12 @@ docker-compose.yml     # db + backend
 - [x] Database connections: PostgreSQL import + Sync now (MySQL / SQL Server next)
 - [x] Answer feedback (👍/👎): liked answers become few-shot examples for similar questions; History filter by rating
 - [x] Scheduled email reports (dashboard tiles by email daily/weekly/monthly; GitHub Actions cron + in-process checker)
-- [ ] Alerts (e.g. daily revenue drops > 20%)
-- [ ] Team management: invite by email, roles, remove members
-- [ ] Business glossary (company definitions of terms; RAG with pgvector)
-- [ ] Column-level permissions (e.g. hide salary from members)
-- [ ] Audit log
-- [ ] Export answers to Excel / PDF / PowerPoint
+- [x] Alerts: a dashboard number goes above/below a limit or drops/rises by N%; email once, with history
+- [x] Team management: email invitations (join with or without an account), roles, remove / leave; always one owner
+- [x] Business glossary: company definitions the AI follows, found by words/synonyms and by meaning (RAG with pgvector)
+- [x] Column-level permissions: hide columns (e.g. salary) from members except chosen ones, enforced in the SQL itself
+- [x] Audit log: who changed what, when and from where; append-only (database trigger), filters, CSV export
+- [x] Export answers and the dashboard to Excel / PDF / PowerPoint (native, editable charts; respects column permissions)
 - [ ] Follow-up questions that keep context ("now only for Hawassa")
 - [ ] Re-upload a newer version of a dataset, keeping history
 - [ ] Amharic questions and answers

@@ -19,6 +19,7 @@ from app.ai.llm import LLMClient
 from app.core.config import get_settings
 from app.core.identifiers import assert_identifier
 from app.models import Dataset, Membership
+from app.services.access import view_of
 
 MAX_SEGMENTS_PER_DIMENSION = 12
 TOP_DRIVERS = 6
@@ -162,6 +163,7 @@ def analyze_change(
     )
     if dataset is None:
         raise DatasetNotFound()
+    dataset = view_of(membership, dataset)  # restricted columns can't be analysed by those who can't see them
 
     if metric is not None and _column(dataset, metric)["type"] not in NUMERIC_TYPES:
         raise InsightError(f"'{metric}' is not a numeric column")

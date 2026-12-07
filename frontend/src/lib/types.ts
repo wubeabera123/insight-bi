@@ -65,6 +65,8 @@ export interface Dataset {
   connection_id?: string | null; // set when imported from a connected database
   source_table?: string | null;
   updated_at?: string | null;
+  restricted_columns: Record<string, string[]>; // owners/admins: column -> members who may see it
+  hidden_column_count: number; // members: columns hidden from them
 }
 
 export interface DatasetPreview {
@@ -89,6 +91,7 @@ export interface AskResponse {
   duration_ms: number;
   model: string;
   examples_used: number; // 👍 answers the AI followed as examples
+  glossary_terms: string[]; // company definitions the AI followed
 }
 
 export type Feedback = "up" | "down";
@@ -274,4 +277,114 @@ export interface Report extends Omit<ReportInput, "recipient_ids"> {
   next_run_at: string | null;
   last_sent_at: string | null;
   last_error: string | null;
+}
+
+// ---------- Alerts ----------
+
+export type AlertCondition = "above" | "below" | "drops_by" | "rises_by";
+
+export interface AlertInput {
+  name: string;
+  tile_id: string;
+  column: string | null; // null = first number of the tile's first row
+  condition: AlertCondition;
+  threshold: number; // value, or percent for drops_by / rises_by
+  frequency: "hourly" | "daily";
+  hour: number | null;
+  timezone: string;
+  recipient_ids: string[];
+  enabled: boolean;
+}
+
+export interface AlertEvent {
+  value: number;
+  previous_value: number | null;
+  message: string;
+  notified: number;
+  created_at: string;
+}
+
+export interface AlertRule extends Omit<AlertInput, "recipient_ids"> {
+  id: string;
+  tile_title: string;
+  rule: string; // "drops by 20% or more"
+  schedule: string; // "Checked every day at 08:00 (Africa/Addis_Ababa)"
+  recipients: Recipient[];
+  triggered: boolean;
+  last_value: number | null;
+  last_checked_at: string | null;
+  next_check_at: string | null;
+  last_triggered_at: string | null;
+  last_error: string | null;
+  events: AlertEvent[];
+}
+
+export interface TileNumber {
+  column: string;
+  value: number;
+}
+
+// ---------- Team ----------
+
+
+export interface TeamMember {
+  id: string; // membership id
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  joined_at: string;
+  is_you: boolean;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: "admin" | "member";
+  invited_by: string | null;
+  sent_at: string;
+  expires_at: string;
+  expired: boolean;
+}
+
+export interface InviteInfo {
+  organization: string;
+  email: string;
+  role: "admin" | "member";
+  invited_by: string | null;
+  account_exists: boolean;
+}
+
+export interface Joined {
+  organization_id: string;
+  access_token: string | null;
+}
+
+export interface GlossaryTerm {
+  id: string;
+  term: string;
+  definition: string;
+  calculation: string | null;
+  synonyms: string[];
+  searchable_by_meaning: boolean;
+  updated_at: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  created_at: string;
+  actor_id: string | null;
+  actor_name: string;
+  action: string; // e.g. "dataset.deleted"
+  description: string; // e.g. "Deleted a dataset: Sales 2025"
+  target_type: string | null;
+  target_id: string | null;
+  target_label: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+}
+
+export interface AuditCategory {
+  category: string;
+  actions: Record<string, string>;
 }

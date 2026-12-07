@@ -26,6 +26,7 @@ class AskResponse(BaseModel):
     duration_ms: int
     model: str
     examples_used: int = 0  # verified (thumbs-up) answers the AI learned from for this question
+    glossary_terms: list[str] = []  # company definitions (glossary) the AI followed
 
 
 class QueryLogOut(BaseModel):

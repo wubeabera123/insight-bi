@@ -113,3 +113,55 @@ def referenced_tables(sql: str | None) -> set[str]:
         return set()
     ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
     return {t.name.lower() for t in tree.find_all(exp.Table) if t.name and t.name.lower() not in ctes}
+
+
+# ---------- column-level permissions ----------
+
+def restrict_columns(sql: str, visible: dict[str, list[str]]) -> str:
+    """Rewrites validated SQL so each restricted table only offers the person's visible columns.
+
+    `FROM sales s` becomes `FROM (SELECT "branch", "total_etb" FROM sales) AS s`: a hidden column
+    simply does not exist for the query, so neither `SELECT *`, `sales.*`, a subquery nor a
+    tricked AI can read it (Postgres answers "column does not exist").
+    `visible` maps table name -> columns the person may see (only tables with hidden columns).
+    """
+    if not visible:
+        return sql
+    tree = sqlglot.parse_one(sql, read="postgres")
+    ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
+    if ctes & visible.keys():  # `WITH sales AS (SELECT salary FROM sales)` would hide the real table
+        raise UnsafeSQLError("A WITH name may not reuse a table's name")
+    for table in list(tree.find_all(exp.Table)):  # listed first: the new subqueries are not revisited
+        name = table.name.lower()
+        if name in ctes or name not in visible:
+            continue
+        inner = exp.select(*(exp.column(c, quoted=True) for c in visible[name])).from_(
+            exp.Table(this=exp.to_identifier(table.name, quoted=True))
+        )
+        alias = table.alias or table.name
+        table.replace(exp.Subquery(this=inner, alias=exp.TableAlias(this=exp.to_identifier(alias))))
+    return tree.sql(dialect="postgres")
+
+
+def uses_hidden(sql: str | None, hidden: dict[str, set[str]], star: bool = True) -> bool:
+    """Does this SQL read a column hidden from the person? (`hidden`: table -> hidden columns)
+
+    With `star`, `SELECT *` on such a table counts too: its saved results and explanation
+    included the hidden columns. Unparseable SQL counts as hidden (fail closed).
+    """
+    if not sql or not hidden:
+        return False
+    try:
+        tree = sqlglot.parse_one(sql, read="postgres")
+    except SqlglotError:
+        return True
+    ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
+    if ctes & hidden.keys():
+        return True  # a WITH name hiding a restricted table: can't tell, so fail closed
+    tables = {t.name.lower() for t in tree.find_all(exp.Table)} - ctes
+    names = {c.lower() for t in tables & hidden.keys() for c in hidden[t]}
+    if not names:
+        return False
+    if any(col.name.lower() in names for col in tree.find_all(exp.Column)):
+        return True
+    return star and any(not isinstance(s.parent, exp.Count) for s in tree.find_all(exp.Star))

@@ -24,6 +24,7 @@ from app.services.ask import (
     ask_question,
     explain_logged_query,
 )
+from app.services.access import org_restrictions, view_of
 from app.services.feedback import LogNotFound, set_feedback
 from app.services.suggestions import suggest_questions
 
@@ -56,7 +57,7 @@ def suggestions(
         query = query.where(Dataset.id == dataset_id)
     return [
         SuggestionOut(question=s.question, dataset=s.dataset, dataset_id=s.dataset_id)
-        for s in suggest_questions(list(db.scalars(query)))
+        for s in suggest_questions([view_of(membership, d) for d in db.scalars(query)])
     ]
 
 
@@ -75,7 +76,12 @@ def history(
         query = query.where(QueryLog.dataset_ids.contains([str(dataset_id)]))  # uses the GIN index
     if feedback is not None:
         query = query.where(QueryLog.feedback == feedback)
-    return list(db.scalars(query.order_by(QueryLog.created_at.desc()).limit(limit)))
+    restrictions = org_restrictions(db, membership)
+    if not restrictions:
+        return list(db.scalars(query.order_by(QueryLog.created_at.desc()).limit(limit)))
+    # Answers that read columns this person can't see are left out (their text may hold hidden values).
+    logs = db.scalars(query.order_by(QueryLog.created_at.desc()).limit(limit * 5))
+    return [log for log in logs if not (log.status == "success" and restrictions.blocks(log.sql))][:limit]
 
 
 @router.post("/{log_id}/explain", response_model=ExplainResponse)

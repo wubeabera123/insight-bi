@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookOpen, CircleCheck, CircleHelp, CircleX, GraduationCap, MessageCircleOff, Send, Sparkles } from "lucide-react";
+import { BookA, BookOpen, CircleCheck, CircleHelp, CircleX, GraduationCap, MessageCircleOff, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from "react";
 import { AnswerFeedback } from "@/components/answer-feedback";
 import { DataTable } from "@/components/data-table";
 import { DatasetFilter, newestFirst as sortNewestFirst } from "@/components/dataset-filter";
+import { ExportMenu } from "@/components/export-menu";
 import { ResultChart } from "@/components/result-chart";
 import { SaveToDashboard } from "@/components/save-to-dashboard";
 import { SqlBlock } from "@/components/sql-block";
@@ -125,6 +126,14 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
           </span>
         </>
       )}
+      {result.glossary_terms.length > 0 && (
+        <>
+          <span>·</span>
+          <span className="inline-flex items-center gap-1" title="Your company's glossary definitions were given to the AI">
+            <BookA className="size-3.5" aria-hidden /> followed definitions: {result.glossary_terms.join(", ")}
+          </span>
+        </>
+      )}
     </div>
   );
   // Rated per answer; keyed by id so a new answer starts unrated.
@@ -187,7 +196,12 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {meta}
-        {result.id && result.rows.length > 0 && <SaveToDashboard key={result.id} logId={result.id} />}
+        {result.id && result.rows.length > 0 && (
+          <div className="flex flex-wrap items-start gap-2">
+            <SaveToDashboard key={result.id} logId={result.id} />
+            <ExportMenu path={`/export/answer/${result.id}`} />
+          </div>
+        )}
       </div>
       <Explanation result={result} />
       <ResultChart columns={result.columns} rows={result.rows} />

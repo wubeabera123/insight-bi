@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { pickChart, ResultChart } from "@/components/result-chart";
+import { ExportMenu } from "@/components/export-menu";
 import { Alert, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -139,6 +140,7 @@ export default function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description="Your saved answers. Each tile re-runs its query on the latest data, instantly and without an AI call."
+        actions={tiles.data && tiles.data.length > 0 ? <ExportMenu path="/export/dashboard" /> : undefined}
       />
       {tiles.isLoading && <Spinner label="Loading dashboard…" />}
       {tiles.isError && <Alert>{tiles.error.message}</Alert>}

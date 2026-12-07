@@ -17,3 +17,7 @@ requests==2.32.3
 statsmodels==0.14.4
 scipy==1.15.3  # statsmodels 0.14.4 breaks on scipy>=1.16 (removed 'disp' option)
 cryptography==44.0.0
+pgvector==0.4.1
+reportlab==4.2.5
+chardet==5.2.0  # reportlab needs chardet; requests 2.32 supports only <6
+python-pptx==1.0.2

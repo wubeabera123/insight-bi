@@ -76,7 +76,12 @@ def similarity(a: str, b: str) -> float:
 
 
 def verified_examples(
-    db: Session, organization_id: uuid.UUID, question: str, allowed_tables: set[str], limit: int = MAX_EXAMPLES
+    db: Session,
+    organization_id: uuid.UUID,
+    question: str,
+    allowed_tables: set[str],
+    restrictions=None,  # access.Restrictions: skip answers that read columns the asker can't see
+    limit: int = MAX_EXAMPLES,
 ) -> list[Example]:
     """The organization's liked answers most similar to `question`, whose SQL only reads
     tables that are still allowed (a deleted dataset or another scope drops the example)."""
@@ -95,6 +100,8 @@ def verified_examples(
     for log in logs:
         tables = referenced_tables(log.sql)
         if not tables or not tables <= allowed_tables:
+            continue
+        if restrictions and restrictions.blocks(log.sql):
             continue
         score = similarity(question, log.question)
         key = " ".join(sorted(_words(log.question)))

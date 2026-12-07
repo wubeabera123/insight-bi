@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select
 
-from app.api.deps import DataManager, DbSession
+from app.api.deps import Audit, DataManager, DbSession
 from app.models import DataConnection, Dataset
 from app.schemas.connections import (
     ConnectionCreate,
@@ -62,12 +62,14 @@ def test_connection(data: ConnectionParamsIn, membership: DataManager) -> TestRe
 
 
 @router.post("", response_model=ConnectionOut, status_code=status.HTTP_201_CREATED)
-def add_connection(data: ConnectionCreate, db: DbSession, membership: DataManager) -> ConnectionOut:
+def add_connection(data: ConnectionCreate, db: DbSession, membership: DataManager, record: Audit) -> ConnectionOut:
     """Save a working connection (the password is stored encrypted)."""
     try:
-        return _out(db, create_connection(db, membership, data.name, _params(data)))
+        connection = create_connection(db, membership, data.name, _params(data))
     except ConnectionError_ as exc:
         raise _bad(exc)
+    record("connection.added", connection, connection.name, host=data.host, database=data.database)
+    return _out(db, connection)
 
 
 @router.get("", response_model=list[ConnectionOut])
@@ -84,30 +86,38 @@ def connection_tables(connection_id: uuid.UUID, db: DbSession, membership: DataM
 
 
 @router.post("/{connection_id}/import", response_model=ImportResult)
-def import_from_connection(connection_id: uuid.UUID, data: ImportRequest, db: DbSession, membership: DataManager) -> ImportResult:
+def import_from_connection(
+    connection_id: uuid.UUID, data: ImportRequest, db: DbSession, membership: DataManager, record: Audit
+) -> ImportResult:
     """Copy the chosen tables into InsightBI as datasets."""
     try:
         connection = get_connection(db, membership, connection_id)
         datasets, errors = import_tables(db, membership, connection, data.tables)
     except ConnectionError_ as exc:
         raise _bad(exc)
+    for d in datasets:
+        record("dataset.imported", d, d.name, connection=connection.name, table=d.source_table, rows=d.row_count)
     return ImportResult(datasets=[DatasetOut.model_validate(d) for d in datasets], errors=errors)
 
 
 @router.post("/{connection_id}/sync", response_model=SyncResult)
-def sync(connection_id: uuid.UUID, db: DbSession, membership: DataManager) -> SyncResult:
+def sync(connection_id: uuid.UUID, db: DbSession, membership: DataManager, record: Audit) -> SyncResult:
     """Re-read every table imported from this connection (dataset ids stay the same)."""
     try:
-        synced, errors = sync_connection(db, membership, get_connection(db, membership, connection_id))
+        connection = get_connection(db, membership, connection_id)
+        synced, errors = sync_connection(db, membership, connection)
     except ConnectionError_ as exc:
         raise _bad(exc)
+    record("connection.synced", connection, connection.name, synced=synced, failed=len(errors))
     return SyncResult(synced=synced, errors=errors)
 
 
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_connection(connection_id: uuid.UUID, db: DbSession, membership: DataManager) -> None:
+def remove_connection(connection_id: uuid.UUID, db: DbSession, membership: DataManager, record: Audit) -> None:
     """Delete the stored credentials. Imported datasets stay as static copies."""
     try:
-        delete_connection(db, get_connection(db, membership, connection_id))
+        connection = get_connection(db, membership, connection_id)
+        delete_connection(db, connection)
     except ConnectionError_ as exc:
         raise _bad(exc)
+    record("connection.deleted", connection, connection.name)

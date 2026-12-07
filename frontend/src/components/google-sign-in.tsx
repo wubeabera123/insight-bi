@@ -46,7 +46,7 @@ declare global {
  * "Continue with Google". Google gives us a signed ID token; the backend verifies
  * it and returns our own access token. Renders nothing if Google isn't configured.
  */
-export function GoogleSignIn() {
+export function GoogleSignIn({ next }: { next?: string | null } = {}) {
   const router = useRouter();
   const { loginWithGoogle } = useAuth();
   const { resolved } = useTheme();
@@ -66,12 +66,12 @@ export function GoogleSignIn() {
       setError(null);
       try {
         const isNew = await loginWithGoogle(credential);
-        router.replace(isNew ? "/datasets" : "/ask");
+        router.replace(next ?? (isNew ? "/datasets" : "/ask"));
       } catch (err) {
         setError((err as Error).message);
       }
     },
-    [loginWithGoogle, router],
+    [loginWithGoogle, router, next],
   );
 
   // (Re)draw Google's button when the script is ready or the theme changes.

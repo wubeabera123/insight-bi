@@ -37,3 +37,6 @@ class Dataset(IdMixin, TimestampMixin, Base):
         ForeignKey("data_connections.id", ondelete="SET NULL"), index=True
     )
     source_table: Mapped[str | None] = mapped_column(String(255))  # e.g. "public.orders"
+    # Column-level permissions: {"salary_etb": ["<user id>", ...]}. A listed column is hidden
+    # from members except the listed ones; owners and admins always see every column.
+    restricted_columns: Mapped[dict[str, list[str]]] = mapped_column(JSONB, default=dict)

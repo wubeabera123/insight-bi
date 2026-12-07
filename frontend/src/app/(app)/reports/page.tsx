@@ -5,6 +5,7 @@ import { Mail, Pause, Pencil, Play, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Select, timezones } from "@/components/select-field";
 import { Alert, Badge, Button, Card, Field, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -12,11 +13,6 @@ import { formatDate } from "@/lib/format";
 import type { DashboardTile, Frequency, Recipient, Report, ReportInput } from "@/lib/types";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-function timezones(): string[] {
-  const browser = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
-  return [...new Set(["Africa/Addis_Ababa", browser, "Africa/Nairobi", "UTC", "Europe/London", "America/New_York"].filter(Boolean))];
-}
 
 const blank = (): ReportInput => ({
   name: "",
@@ -29,25 +25,6 @@ const blank = (): ReportInput => ({
   recipient_ids: [],
   enabled: true,
 });
-
-const selectClass =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent";
-
-function Select({ label, value, onChange, children }: {
-  label: string;
-  value: string | number;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
-        {children}
-      </select>
-    </label>
-  );
-}
 
 function ReportForm({
   initial,

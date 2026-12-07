@@ -1,5 +1,6 @@
 """The text-to-SQL pipeline: question -> SQL -> validate -> run read-only -> explain."""
 
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -17,7 +18,9 @@ from app.ai.schema_context import build_schema_context, profile_columns
 from app.ai.sql_guard import UnsafeSQLError, extract_sql, referenced_tables, validate_sql
 from app.core.config import get_settings
 from app.models import Dataset, Membership, QueryLog
+from app.services.access import org_restrictions, restrictions_for, view_of
 from app.services.feedback import verified_examples
+from app.services.glossary import relevant_terms
 
 MAX_ATTEMPTS = 2  # first try + one self-correction
 
@@ -48,6 +51,7 @@ class AskResult:
     model: str = ""
     dataset_ids: list[str] = field(default_factory=list)  # what the question was about
     examples_used: int = 0  # verified (thumbs-up) answers shown to the AI as examples
+    glossary_terms: list[str] = field(default_factory=list)  # company definitions the AI was given
 
 
 def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
@@ -78,7 +82,7 @@ def ask_question(
     today: date | None = None,  # evaluations pin this so "last month" is reproducible
     log: bool = True,  # evaluations don't write to the organization's history
     dataset_id: uuid.UUID | None = None,  # answer only from this dataset
-    learn: bool = True,  # use the organization's thumbs-up answers as examples (evals turn it off)
+    learn: bool = True,  # use the organization's knowledge: thumbs-up examples and glossary (evals turn it off)
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
@@ -86,12 +90,19 @@ def ask_question(
 
     datasets = _load_datasets(db, membership, dataset_id)
     allowed_tables = {d.table_name for d in datasets}
-    schema_context = build_schema_context(datasets)
-    examples = verified_examples(db, membership.organization_id, question, allowed_tables) if learn else []
+    # Column-level permissions: the AI only learns about the columns this person may see.
+    restrictions = restrictions_for(membership, datasets)
+    schema_context = build_schema_context([view_of(membership, d) for d in datasets])
+    examples = (verified_examples(db, membership.organization_id, question, allowed_tables, restrictions)
+                if learn else [])
+    glossary = [m.term for m in relevant_terms(db, membership.organization_id, question)] if learn else []
+    definitions = [(t.term, t.definition, None if _mentions(t.calculation, restrictions) else t.calculation)
+                   for t in glossary]
     messages = prompts.sql_messages(
-        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples]
+        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples], definitions
     )
-    result = AskResult(question=question, status="failed", model=llm.model, examples_used=len(examples))
+    result = AskResult(question=question, status="failed", model=llm.model, examples_used=len(examples),
+                       glossary_terms=[t.term for t in glossary])
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result.attempts = attempt
@@ -102,7 +113,7 @@ def ask_question(
             # Lane 2: a question ABOUT the data -> described from the stored profile, no query.
             result.status = "about_data"
             result.explanation = llm.chat(
-                prompts.about_data_messages(schema_context, question), temperature=0.2, max_tokens=400
+                prompts.about_data_messages(schema_context, question, definitions), temperature=0.2, max_tokens=400
             ).text.replace("**", "").strip()
             break
         if lane == "off_topic":
@@ -122,7 +133,7 @@ def ask_question(
             result.sql = safe_sql
             data = execute_readonly(
                 membership.organization_id,
-                safe_sql,
+                restrictions.apply(safe_sql),  # hidden columns don't exist for this person
                 settings.query_max_rows,
                 settings.query_timeout_ms,
             )
@@ -168,6 +179,14 @@ def ask_question(
     db.commit()
     result.id = entry.id
     return result
+
+
+def _mentions(text: str | None, restrictions) -> bool:
+    """Does a glossary calculation name a column hidden from this person? (then it is left out)"""
+    if not text or not restrictions:
+        return False
+    words = set(re.findall(r"\w+", text.lower()))
+    return any(words & {c.lower() for c in cols} for cols in restrictions.hidden.values())
 
 
 def _datasets_used(result: AskResult, datasets: list[Dataset], chosen: uuid.UUID | None) -> list[str]:
@@ -219,12 +238,19 @@ def explain_logged_query(
     )
     if log is None or log.status != "success" or not log.sql:
         raise QueryLogNotFound()
+    restrictions = org_restrictions(db, membership)
+    if restrictions.blocks(log.sql):
+        raise QueryLogNotFound()  # it read columns this person can't see
     if log.explanation:
         return log.explanation
 
     settings = get_settings()
+    try:
+        sql = restrictions.apply(log.sql)
+    except UnsafeSQLError as exc:
+        raise QueryExecutionError(str(exc)) from exc
     data = execute_readonly(
-        membership.organization_id, log.sql, settings.query_max_rows, settings.query_timeout_ms
+        membership.organization_id, sql, settings.query_max_rows, settings.query_timeout_ms
     )
     if not data.rows:
         return None

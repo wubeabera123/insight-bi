@@ -5,22 +5,26 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import ask, auth, connections, dashboard, datasets, health, insights, reports
+from app.api.routes import (
+    alerts, ask, audit, auth, connections, dashboard, datasets, exports, glossary, health, insights, reports, team,
+)
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.services.alerts import run_due_alerts
 from app.services.reports import run_due_reports
 
 settings = get_settings()
 
 
 def _report_loop(stop: threading.Event, interval: int) -> None:
-    """Sends due scheduled reports every `interval` seconds while the API runs."""
+    """Sends due reports and checks due alerts every `interval` seconds while the API runs."""
     while not stop.wait(interval):
-        try:
-            with SessionLocal() as db:
-                run_due_reports(db)
-        except Exception:  # keep the loop alive; the next tick tries again
-            logging.getLogger("insightbi.reports").exception("Scheduled report check failed")
+        for job in (run_due_reports, run_due_alerts):
+            try:
+                with SessionLocal() as db:
+                    job(db)
+            except Exception:  # keep the loop alive; the next tick tries again
+                logging.getLogger("insightbi.scheduler").exception("%s failed", job.__name__)
 
 
 @asynccontextmanager
@@ -52,6 +56,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],  # lets the app name downloaded files (audit log CSV)
 )
 
 app.include_router(health.router, prefix="/api")
@@ -62,3 +67,8 @@ app.include_router(insights.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(alerts.router, prefix="/api")
+app.include_router(team.router, prefix="/api")
+app.include_router(glossary.router, prefix="/api")
+app.include_router(audit.router, prefix="/api")
+app.include_router(exports.router, prefix="/api")

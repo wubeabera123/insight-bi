@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ColumnInfo(BaseModel):
@@ -28,8 +28,20 @@ class DatasetOut(BaseModel):
     connection_id: uuid.UUID | None = None  # set when imported from a connected database
     source_table: str | None = None
     updated_at: datetime | None = None  # last sync for database imports
+    # Column-level permissions. Owners/admins: column -> members who may see it.
+    # Members get {} and only the columns they can see, plus how many are hidden from them.
+    restricted_columns: dict[str, list[uuid.UUID]] = {}
+    hidden_column_count: int = 0
 
 
 class DatasetPreview(BaseModel):
     dataset: DatasetOut
     rows: list[dict[str, Any]]
+
+
+class ColumnAccessIn(BaseModel):
+    """Replaces the restricted columns: column -> members who may see it (owners/admins always can)."""
+
+    restricted_columns: dict[str, list[uuid.UUID]] = Field(
+        default_factory=dict, examples=[{"salary_etb": ["5f1c...member user id"]}]
+    )

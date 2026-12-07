@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     llm_max_retries: int = 3  # retries on rate limits (429) and temporary server errors
     llm_reasoning_effort: str = ""  # "low" for reasoning models such as Groq's openai/gpt-oss-*
 
+    # Embeddings for the business glossary's meaning-based search (OpenAI-compatible
+    # /embeddings, 768 dimensions). Empty model = off: glossary terms are then found by
+    # their words and synonyms only. E.g. Ollama: EMBEDDING_MODEL=nomic-embed-text;
+    # Gemini: EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai,
+    # EMBEDDING_MODEL=text-embedding-004, EMBEDDING_API_KEY=<key>.
+    embedding_base_url: str = "http://host.docker.internal:11434/v1"
+    embedding_model: str = ""
+    embedding_api_key: str = "ollama"
+
     # Text-to-SQL safety limits
     query_max_rows: int = 1000
     query_timeout_ms: int = 10_000

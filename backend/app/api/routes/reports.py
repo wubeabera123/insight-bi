@@ -4,11 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, status
 
-from app.api.deps import DataManager, DbSession
+from app.api.deps import Audit, DataManager, DbSession
 from app.core.config import get_settings
 from app.models import ReportSchedule
 from app.schemas.reports import Recipient, ReportIn, ReportOut, SendResult, UnsubscribeIn, UnsubscribeOut
 from app.services import reports as svc
+from app.services.alerts import run_due_alerts
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -66,53 +67,64 @@ def recipients(db: DbSession, membership: DataManager) -> list[Recipient]:
 
 
 @router.post("", response_model=ReportOut, status_code=status.HTTP_201_CREATED)
-def create_report(data: ReportIn, db: DbSession, membership: DataManager) -> ReportOut:
+def create_report(data: ReportIn, db: DbSession, membership: DataManager, record: Audit) -> ReportOut:
     """Schedule dashboard tiles to be emailed daily, weekly or monthly (no AI cost: saved SQL re-runs)."""
-    return _save(data, db, membership)
+    out = _save(data, db, membership)
+    record("report.created", db.get(ReportSchedule, out.id), out.name, schedule=out.schedule)
+    return out
 
 
 @router.put("/{report_id}", response_model=ReportOut)
-def update_report(report_id: uuid.UUID, data: ReportIn, db: DbSession, membership: DataManager) -> ReportOut:
+def update_report(
+    report_id: uuid.UUID, data: ReportIn, db: DbSession, membership: DataManager, record: Audit
+) -> ReportOut:
     try:
         report = svc.get_report(db, membership, report_id)
     except svc.ReportError as exc:
         raise _http(exc)
-    return _save(data, db, membership, report)
+    out = _save(data, db, membership, report)
+    record("report.updated", report, out.name, schedule=out.schedule, enabled=out.enabled)
+    return out
 
 
 @router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_report(report_id: uuid.UUID, db: DbSession, membership: DataManager) -> None:
+def delete_report(report_id: uuid.UUID, db: DbSession, membership: DataManager, record: Audit) -> None:
     try:
-        svc.delete_report(db, svc.get_report(db, membership, report_id))
+        report = svc.get_report(db, membership, report_id)
+        svc.delete_report(db, report)
     except svc.ReportError as exc:
         raise _http(exc)
+    record("report.deleted", report, report.name)
 
 
 @router.post("/{report_id}/send", response_model=SendResult)
-def send_now(report_id: uuid.UUID, db: DbSession, membership: DataManager) -> SendResult:
+def send_now(report_id: uuid.UUID, db: DbSession, membership: DataManager, record: Audit) -> SendResult:
     """Email the report right now (the schedule is unchanged)."""
     try:
-        sent, errors = svc.send_now(db, svc.get_report(db, membership, report_id))
+        report = svc.get_report(db, membership, report_id)
+        sent, errors = svc.send_now(db, report)
     except svc.ReportError as exc:
         raise _http(exc)
+    record("report.sent", report, report.name, recipients=sent, failed=len(errors))
     return SendResult(sent=sent, errors=errors)
 
 
 @router.post("/unsubscribe", response_model=UnsubscribeOut)
 def unsubscribe(data: UnsubscribeIn, db: DbSession) -> UnsubscribeOut:
-    """The link in each report email (no sign-in needed: the signed token is the permission).
+    """The link in each report and alert email (no sign-in needed: the signed token is the permission).
     POST, not GET, so email scanners that open links can't unsubscribe people."""
     try:
         report = svc.unsubscribe(db, data.token)
     except svc.ReportError as exc:
         raise _http(exc)
-    return UnsubscribeOut(report=report.name)
+    return UnsubscribeOut(report=report.name)  # a report's or an alert's name
 
 
 @router.post("/run-due", include_in_schema=False)
 def run_due(db: DbSession, x_cron_secret: Annotated[str, Header()] = "") -> dict[str, int]:
-    """Called by the scheduler (GitHub Actions / cron) every few minutes."""
+    """Called by the scheduler (GitHub Actions / cron) every few minutes: sends due reports
+    and checks due alerts."""
     secret = get_settings().cron_secret
     if not secret or not hmac.compare_digest(x_cron_secret.encode(), secret.encode()):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")  # don't advertise it
-    return {"sent": svc.run_due_reports(db)}
+    return {"sent": svc.run_due_reports(db), "alerts_checked": run_due_alerts(db)}

@@ -1,18 +1,22 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 import { use } from "react";
 
+import { ColumnAccess } from "@/components/column-access";
 import { DataTable } from "@/components/data-table";
 import { Alert, Badge, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
 import type { DatasetPreview } from "@/lib/types";
 
 export default function DatasetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { currentOrg } = useAuth();
+  const canManage = currentOrg?.role === "owner" || currentOrg?.role === "admin";
   const { data, isLoading, error } = useQuery({
     queryKey: ["datasets", id, "preview"],
     queryFn: () => api<DatasetPreview>(`/datasets/${id}/preview?limit=50`),
@@ -36,11 +40,22 @@ export default function DatasetPage({ params }: { params: Promise<{ id: string }
             <div className="flex flex-wrap gap-2">
               {data.dataset.columns.map((c) => (
                 <span key={c.name} className="rounded-lg border border-border px-2.5 py-1 text-sm" title={`Original header: ${c.original_name}`}>
+                  {c.name in data.dataset.restricted_columns && (
+                    <Lock className="mr-1 inline size-3.5 text-warning" aria-label="Restricted" />
+                  )}
                   <span className="font-mono">{c.name}</span> <Badge tone="accent">{c.type}</Badge>
                 </span>
               ))}
             </div>
+            {data.dataset.hidden_column_count > 0 && (
+              <p className="mt-3 flex items-center gap-1.5 text-sm text-text-secondary">
+                <Lock className="size-4" aria-hidden />
+                {data.dataset.hidden_column_count} restricted column{data.dataset.hidden_column_count > 1 ? "s are" : " is"} hidden
+                from you. Ask an owner or admin if you need access.
+              </p>
+            )}
           </Card>
+          {canManage && <ColumnAccess dataset={data.dataset} />}
           <h2 className="mb-3 font-medium">First {data.rows.length} rows</h2>
           <DataTable
             columns={data.dataset.columns.map((c) => c.name)}
