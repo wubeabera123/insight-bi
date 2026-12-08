@@ -5,6 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# A font with Ge'ez letters, so Amharic text in PDF exports isn't printed as boxes (about 1 MB).
+RUN apt-get update     && apt-get install -y --no-install-recommends fonts-sil-abyssinica     && rm -rf /var/lib/apt/lists/*
+
 # INSTALL_DEV=true adds test tools (pytest); production images skip them.
 ARG INSTALL_DEV=false
 COPY requirements.txt requirements-dev.txt ./

@@ -38,7 +38,7 @@ def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskRespons
     try:
         result = ask_question(
             db, membership, data.question.strip(), explain=data.explain, dataset_id=data.dataset_id,
-            follow_up_of=data.follow_up_of,
+            follow_up_of=data.follow_up_of, language=None if data.language == "auto" else data.language,
         )
     except PreviousAnswerNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The earlier answer was not found. Ask the full question.")
@@ -52,16 +52,17 @@ def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskRespons
 
 @router.get("/suggestions", response_model=list[SuggestionOut])
 def suggestions(
-    db: DbSession, membership: CurrentMembership, dataset_id: uuid.UUID | None = None
+    db: DbSession, membership: CurrentMembership, dataset_id: uuid.UUID | None = None,
+    language: Literal["en", "am"] = "en",
 ) -> list[SuggestionOut]:
     """Example questions built from your own datasets' columns and values (no AI call).
-    Pass `dataset_id` for suggestions about one dataset only."""
+    Pass `dataset_id` for suggestions about one dataset only, `language=am` for Amharic."""
     query = select(Dataset).where(Dataset.organization_id == membership.organization_id)
     if dataset_id is not None:
         query = query.where(Dataset.id == dataset_id)
     return [
         SuggestionOut(question=s.question, dataset=s.dataset, dataset_id=s.dataset_id)
-        for s in suggest_questions([view_of(membership, d) for d in db.scalars(query)])
+        for s in suggest_questions([view_of(membership, d) for d in db.scalars(query)], language)
     ]
 
 

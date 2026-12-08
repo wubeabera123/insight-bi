@@ -123,7 +123,11 @@ export default function HistoryPage() {
                   </Link>
                 </div>
               </div>
-              {log.explanation && <p className="text-sm text-text-secondary">{log.explanation}</p>}
+              {log.explanation && (
+                <p lang={log.language ?? undefined} className="text-sm text-text-secondary">
+                  {log.explanation}
+                </p>
+              )}
               {log.error && log.status !== "success" && <p className="text-sm text-text-secondary">{log.error}</p>}
               {log.sql && <SqlBlock sql={log.sql} />}
               {log.status !== "off_topic" && (

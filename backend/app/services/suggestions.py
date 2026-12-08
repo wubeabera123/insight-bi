@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
+from app.ai.language import AM_MONTHS, ETHIOPIC
 from app.models import Dataset
 
 MAX_SUGGESTIONS = 6
@@ -70,7 +71,24 @@ def _last_full_month(max_date: Any) -> date | None:
     return (month_start - timedelta(days=1)).replace(day=1)
 
 
-def suggest_for_dataset(dataset: Dataset) -> list[str]:
+def _ba(word: str) -> str:
+    """Amharic 'in/by' + word: joined to an Amharic word or a number (በወር, በ2026), spaced before a
+    Latin one (በ branch)."""
+    return _join("በ", word)
+
+
+def _join(prefix: str, word: str) -> str:
+    return f"{prefix}{word}" if ETHIOPIC.match(word) or word[:1].isdigit() else f"{prefix} {word}"
+
+
+def _am_month(month: date) -> str:
+    return f"{AM_MONTHS[month.month - 1]} {month.year}"
+
+
+def suggest_for_dataset(dataset: Dataset, language: str = "en") -> list[str]:
+    """Questions this dataset can answer, in English or Amharic ('am'). Column names and values
+    stay as they are in the data (the AI matches them exactly)."""
+    am = language == "am"
     cols = dataset.columns
     numeric = [c for c in cols if c["type"] in ("integer", "number") and not ID_LIKE.search(c["name"])]
     dates = [c for c in cols if c["type"] in ("date", "datetime") and c.get("max")]
@@ -88,48 +106,61 @@ def suggest_for_dataset(dataset: Dataset) -> list[str]:
     month = _last_full_month(dates[0]["max"]) if dates else None
     # A month filter only makes sense for transaction amounts (revenue in October), not
     # for attributes like salary (that would filter employees by hire month).
-    in_month = f" in {month:%B %Y}" if month and metric is sum_metric else ""
+    month_filter = bool(month and metric is sum_metric)
+    in_month = f" in {month:%B %Y}" if month_filter else ""
+    am_in_month = f"{_ba(_am_month(month))} " if month_filter else ""
 
     def measure(c: dict[str, Any], per: dict[str, Any] | None = None) -> str:
+        label = _label(c)
         if c is sum_metric:
-            return _label(c) if "total" in _label(c) else f"total {_label(c)}"
+            return label if "total" in label else (f"ጠቅላላ {label}" if am else f"total {label}")
         # One row per value (a product catalog): "average price per product" is just "price".
         if per is not None and len(per["values"]) >= dataset.row_count:
-            return _label(c)
-        return f"average {_label(c)}"
+            return label
+        return f"አማካይ {label}" if am else f"average {label}"
 
     out: list[str] = []
+    say = lambda en, amharic: out.append(amharic if am else en)  # noqa: E731
     if metric and groupers:
-        out.append(f"Which {_label(groupers[0])} had the highest {measure(metric, groupers[0])}{in_month}?")
+        g, m = _label(groupers[0]), measure(metric, groupers[0])
+        say(f"Which {g} had the highest {m}{in_month}?", f"{am_in_month}ከፍተኛ {m} የነበረው {g} የትኛው ነው?")
     if sum_metric and dates and month:
-        out.append(f"What was the {measure(sum_metric)} per month in {month.year}?")
+        m = measure(sum_metric)
+        say(f"What was the {m} per month in {month.year}?", f"{_ba(str(month.year))} የእያንዳንዱ ወር {m} ስንት ነበር?")
     if status:
         values = status["values"]
-        out.append(f"How many {noun} are {values[0]}?")
+        say(f"How many {noun} are {values[0]}?", f"{values[0]} የሆኑ {noun} ስንት ናቸው?")
         if len(values) >= 2:
-            out.append(f"What percentage of {noun} are {values[1]}?")
+            say(f"What percentage of {noun} are {values[1]}?", f"ከ{noun} ውስጥ ስንት በመቶው {values[1]} ናቸው?")
     big = max(groupers, key=lambda c: len(c["values"]), default=None)
     if big and (qty_metric or metric) and len(big["values"]) >= 6:
         by = qty_metric or metric
-        out.append(f"What are the top 5 {_plural(_label(big))} by {measure(by, big) if by is not qty_metric else _label(by)}?")
+        by_text = measure(by, big) if by is not qty_metric else _label(by)
+        say(f"What are the top 5 {_plural(_label(big))} by {by_text}?",
+            f"{_ba(by_text)} ቀዳሚዎቹ 5 {_label(big)} የትኞቹ ናቸው?")
     if metric and len(groupers) >= 2:
-        out.append(f"Show the {measure(metric)} by {_label(groupers[1])}")
+        m, g = measure(metric), _label(groupers[1])
+        say(f"Show the {m} by {g}", f"{m} {_ba(g)} አሳየኝ")
     if avg_metric and avg_metric is not metric and groupers:
-        out.append(f"What is the average {_label(avg_metric)} by {_label(groupers[0])}?")
+        a, g = _label(avg_metric), _label(groupers[0])
+        say(f"What is the average {a} by {g}?", f"አማካይ {a} {_ba(g)} ስንት ነው?")
     if groupers and not metric:
-        out.append(f"How many {noun} are there per {_label(groupers[0])}?")
+        g = _label(groupers[0])
+        say(f"How many {noun} are there per {g}?", f"በእያንዳንዱ {g} ስንት {noun} አሉ?")
     if sum_metric and groupers and month and len(groupers[0]["values"]) >= 1:
         prev = (month - timedelta(days=1)).replace(day=1)
-        value = groupers[0]["values"][0]
-        out.append(f"Compare the {measure(sum_metric)} for {value} in {prev:%B %Y} and {month:%B %Y}")
+        value, m = groupers[0]["values"][0], measure(sum_metric)
+        say(f"Compare the {m} for {value} in {prev:%B %Y} and {month:%B %Y}",
+            f"{_join('የ', value)} {m} {_ba(_am_month(prev))} እና {_ba(_am_month(month))} አወዳድር")
     if dates and not sum_metric:
-        out.append(f"How many {noun} per year by {_label(dates[0])}?")
+        d = _label(dates[0])
+        say(f"How many {noun} per year by {d}?", f"{_ba(d)} መሰረት በየዓመቱ ስንት {noun} አሉ?")
     # de-duplicate, keep order
     seen: set[str] = set()
     return [q for q in out if not (q in seen or seen.add(q))]
 
 
-def suggest_questions(datasets: list[Dataset]) -> list[Suggestion]:
+def suggest_questions(datasets: list[Dataset], language: str = "en") -> list[Suggestion]:
     """Up to 6 suggestions, newest upload first (that's usually what the user wants to explore).
 
     With one dataset, all 6 come from it. With several, each gets up to 3 in turn. The same
@@ -137,7 +168,7 @@ def suggest_questions(datasets: list[Dataset]) -> list[Suggestion]:
     suggestion is answered from its own table.
     """
     ranked = sorted(datasets, key=lambda d: d.created_at.timestamp() if d.created_at else 0, reverse=True)
-    per_dataset = [(d, suggest_for_dataset(d)) for d in ranked]
+    per_dataset = [(d, suggest_for_dataset(d, language)) for d in ranked]
     first_pass = MAX_SUGGESTIONS if len(ranked) == 1 else PER_DATASET
     result: list[Suggestion] = []
     seen: set[tuple[uuid.UUID, str]] = set()

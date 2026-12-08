@@ -30,7 +30,9 @@ Rules:
    writing, coding, chit-chat), reply exactly:
    {off_topic}
 12. If it is a question about values but these tables cannot answer it, reply exactly:
-   {cannot}: <short reason>
+   {cannot}: <short reason, in the language of the question>
+13. The question may be in Amharic or another language. Understand it in that language, but in
+   the SQL always use the exact values listed below (e.g. ቦሌ or "bole" -> 'Bole').
 
 Return ONLY the SQL inside a ```sql code block. No explanation.
 
@@ -54,6 +56,27 @@ Verified examples: questions from this company whose answers users marked correc
 Reuse their conventions (which columns mean what, how periods are defined) when they fit
 the new question; ignore them when they don't.
 {examples}"""
+
+
+CALENDAR_PROMPT = """
+
+Dates in the question (already converted from the Ethiopian calendar, use these exact ranges):
+{notes}"""
+
+
+ANSWER_LANGUAGE = {
+    "am": (
+        "Write your answer in Amharic (አማርኛ), in a natural, professional tone. "
+        "Write money as ብር 1,234,567 and keep numbers in Western digits. "
+        "Keep names from the data (branches, products, cities) exactly as they are."
+    ),
+}
+
+
+def in_language(system: str, language: str | None) -> str:
+    """Adds the answer-language instruction ('en' needs none)."""
+    note = ANSWER_LANGUAGE.get(language or "en")
+    return f"{system}\n\n{note}" if note else system
 
 
 FOLLOW_UP_PROMPT = """
@@ -90,6 +113,7 @@ def sql_messages(
     examples: list[tuple[str, str]] | None = None,
     definitions: list[tuple[str, str, str | None]] | None = None,
     history: list[tuple[str, str]] | None = None,
+    calendar: list[str] | None = None,
 ) -> list[dict[str, str]]:
     """`examples` are (question, sql) pairs users marked correct (see services/feedback.py);
     `definitions` are glossary terms relevant to the question (see services/glossary.py);
@@ -106,6 +130,8 @@ def sql_messages(
     if examples:
         shown = "\n\n".join(f"Question: {q}\n```sql\n{sql}\n```" for q, sql in examples)
         system += EXAMPLES_PROMPT.format(examples=shown)
+    if calendar:  # Ethiopian-calendar dates in the question, converted exactly (see ai/language.py)
+        system += CALENDAR_PROMPT.format(notes="\n".join(f"- {n}" for n in calendar))
     if history:
         system += FOLLOW_UP_PROMPT
     turns = []
@@ -115,7 +141,8 @@ def sql_messages(
 
 
 def explain_messages(
-    question: str, columns: list[str], rows: list[list[Any]], total_rows: int, context: str | None = None
+    question: str, columns: list[str], rows: list[list[Any]], total_rows: int, context: str | None = None,
+    language: str | None = None,
 ) -> list[dict[str, str]]:
     """`context`: the earlier questions when this one is a follow-up."""
     sample = [dict(zip(columns, r)) for r in rows[:20]]
@@ -126,7 +153,7 @@ def explain_messages(
         f"{json.dumps(sample, default=str, ensure_ascii=False)}"
     )
     return [
-        {"role": "system", "content": EXPLAIN_SYSTEM_PROMPT},
+        {"role": "system", "content": in_language(EXPLAIN_SYSTEM_PROMPT, language)},
         {"role": "user", "content": content},
     ]
 
@@ -147,12 +174,20 @@ OFF_TOPIC_MESSAGE = (
     "I can only answer questions about your data. Try one of the suggested questions, "
     "or ask what this data contains."
 )
+OFF_TOPIC_MESSAGES = {
+    "en": OFF_TOPIC_MESSAGE,
+    "am": "ስለ እርስዎ መረጃ ብቻ ነው መመለስ የምችለው። ከተጠቆሙት ጥያቄዎች አንዱን ይሞክሩ፣ ወይም መረጃው ምን እንደያዘ ይጠይቁ።",
+}
 
 
 def about_data_messages(
-    schema_context: str, question: str, definitions: list[tuple[str, str, str | None]] | None = None
+    schema_context: str, question: str, definitions: list[tuple[str, str, str | None]] | None = None,
+    language: str | None = None,
 ) -> list[dict[str, str]]:
     system = ABOUT_DATA_SYSTEM_PROMPT.format(schema=schema_context)
+    if language == "am":
+        system = system.replace('starting with "You could ask:"', 'starting with "ሊጠይቁ የሚችሉት:"')
+    system = in_language(system, language)
     if definitions:  # "what does active customer mean here?"
         system += DEFINITIONS_PROMPT.format(definitions=definitions_text(definitions))
     return [

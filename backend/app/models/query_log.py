@@ -41,6 +41,7 @@ class QueryLog(IdMixin, TimestampMixin, Base):
     # earlier questions of the conversation as text ("Revenue by branch last month").
     follow_up_of_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("query_logs.id", ondelete="SET NULL"))
     context: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(String(5))  # answer language: "en" or "am" (Amharic)
 
     @property
     def full_question(self) -> str:

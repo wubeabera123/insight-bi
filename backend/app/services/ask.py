@@ -11,6 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import language as lang
 from app.ai import prompts
 from app.ai.executor import QueryExecutionError, ensure_reader_role, execute_readonly
 from app.ai.llm import LLMClient, LLMError
@@ -69,6 +70,7 @@ class AskResult:
     glossary_terms: list[str] = field(default_factory=list)  # company definitions the AI was given
     follow_up_of: uuid.UUID | None = None  # the answer this follow-up builds on
     context: str | None = None  # its earlier questions, as text
+    language: str = "en"  # language of the answer text: "en" or "am" (Amharic)
 
 
 def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
@@ -127,10 +129,13 @@ def ask_question(
     dataset_id: uuid.UUID | None = None,  # answer only from this dataset
     learn: bool = True,  # use the organization's knowledge: thumbs-up examples and glossary (evals turn it off)
     follow_up_of: uuid.UUID | None = None,  # a follow-up ("now only for Hawassa") to this earlier answer
+    language: str | None = None,  # answer language: "en", "am", or None = the question's own
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
     started = time.perf_counter()
+    answer_language = lang.resolve(language, question)
+    today = today or date.today()
 
     conversation = load_conversation(db, membership, follow_up_of) if follow_up_of else None
     datasets = _load_datasets(db, membership, dataset_id)
@@ -146,13 +151,14 @@ def ask_question(
     definitions = [(t.term, t.definition, None if _mentions(t.calculation, restrictions) else t.calculation)
                    for t in glossary]
     messages = prompts.sql_messages(
-        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples], definitions,
+        schema_context, question, today, [(e.question, e.sql) for e in examples], definitions,
         history=conversation.turns if conversation else None,
+        calendar=[n.text() for n in lang.calendar_notes(question, today)],
     )
     result = AskResult(question=question, status="failed", model=llm.model, examples_used=len(examples),
                        glossary_terms=[t.term for t in glossary],
                        follow_up_of=conversation.parent_id if conversation else None,
-                       context=conversation.context if conversation else None)
+                       context=conversation.context if conversation else None, language=answer_language)
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result.attempts = attempt
@@ -163,12 +169,12 @@ def ask_question(
             # Lane 2: a question ABOUT the data -> described from the stored profile, no query.
             result.status = "about_data"
             result.explanation = llm.chat(
-                prompts.about_data_messages(schema_context, search, definitions), temperature=0.2, max_tokens=400
+                prompts.about_data_messages(schema_context, search, definitions, answer_language), temperature=0.2, max_tokens=400
             ).text.replace("**", "").strip()
             break
         if lane == "off_topic":
             result.status = "off_topic"
-            result.error = prompts.OFF_TOPIC_MESSAGE
+            result.error = prompts.OFF_TOPIC_MESSAGES.get(answer_language, prompts.OFF_TOPIC_MESSAGE)
             break
         if prompts.CANNOT_ANSWER in reply:
             result.status = "cannot_answer"
@@ -205,7 +211,7 @@ def ask_question(
         break
 
     if result.status == "success" and explain and result.rows:
-        result.explanation = _explain(llm, question, result.columns, result.rows, result.context)
+        result.explanation = _explain(llm, question, result.columns, result.rows, result.context, answer_language)
 
     result.duration_ms = int((time.perf_counter() - started) * 1000)
     result.dataset_ids = _datasets_used(result, datasets, dataset_id)
@@ -226,6 +232,7 @@ def ask_question(
         dataset_ids=result.dataset_ids,
         follow_up_of_id=result.follow_up_of,
         context=result.context,
+        language=answer_language,
     )
     db.add(entry)
     db.commit()
@@ -265,12 +272,12 @@ def _lane(reply: str) -> str:
 
 
 def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]],
-             context: str | None = None) -> str | None:
+             context: str | None = None, language: str | None = None) -> str | None:
     try:
         text = llm.chat(
-            prompts.explain_messages(question, columns, rows, len(rows), context),
+            prompts.explain_messages(question, columns, rows, len(rows), context, language),
             temperature=0.2,
-            max_tokens=200,
+            max_tokens=400 if language == "am" else 200,  # Ge'ez script takes more tokens
         ).text
         return text.replace("**", "").strip()  # hosted models like Markdown bold; the UI shows plain text
     except LLMError:
@@ -308,7 +315,8 @@ def explain_logged_query(
     if not data.rows:
         return None
     log.explanation = _explain(
-        llm or LLMClient.from_settings(), log.question, data.columns, jsonable_encoder(data.rows), log.context
+        llm or LLMClient.from_settings(), log.question, data.columns, jsonable_encoder(data.rows), log.context,
+        log.language or lang.detect(log.question),
     )
     db.commit()
     return log.explanation

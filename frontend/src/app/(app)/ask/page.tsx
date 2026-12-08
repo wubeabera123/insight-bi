@@ -29,7 +29,40 @@ import { SqlBlock } from "@/components/sql-block";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDuration, formatNumber } from "@/lib/format";
-import type { AskResponse, Dataset, Suggestion } from "@/lib/types";
+import type { AnswerLanguage, AskResponse, Dataset, Suggestion } from "@/lib/types";
+
+type LanguageChoice = "auto" | AnswerLanguage;
+const LANGUAGE_KEY = "insightbi.answerLanguage";
+const LANGUAGES: { value: LanguageChoice; label: string; hint: string }[] = [
+  { value: "auto", label: "Same as the question", hint: "Ask in Amharic to get the answer in Amharic" },
+  { value: "en", label: "English", hint: "Always answer in English" },
+  { value: "am", label: "አማርኛ", hint: "Always answer in Amharic" },
+];
+
+/** "Answer in: Same as the question / English / አማርኛ", remembered in this browser. */
+function LanguagePicker({ value, onChange }: { value: LanguageChoice; onChange: (v: LanguageChoice) => void }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Answer in">
+      <span className="text-xs text-text-muted">Answer in:</span>
+      {LANGUAGES.map((l) => (
+        <button
+          key={l.value}
+          type="button"
+          role="radio"
+          aria-checked={value === l.value}
+          lang={l.value === "am" ? "am" : undefined}
+          onClick={() => onChange(l.value)}
+          className={`rounded-full border px-3 py-1 text-xs font-medium ${
+            value === l.value ? "border-accent bg-accent-soft text-accent" : "border-border text-text-secondary hover:text-text"
+          }`}
+        >
+          {l.label}
+        </button>
+      ))}
+      <span className="text-xs text-text-muted">{LANGUAGES.find((l) => l.value === value)?.hint}</span>
+    </div>
+  );
+}
 
 function useElapsedSeconds(running: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -56,7 +89,7 @@ function Explanation({ result }: { result: AskResponse }) {
     <Card className="border-info-border bg-accent-soft/60">
       <div className="flex gap-3">
         <Sparkles className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
-        <div className="text-sm leading-relaxed">
+        <div lang={result.language} className="text-sm leading-relaxed">
           {isLoading && <Spinner label="Writing a summary… (the table below is already final)" />}
           {error && <span className="text-text-secondary">Summary unavailable: {error.message}</span>}
           {data && (data.explanation ?? <span className="text-text-secondary">No summary for this result.</span>)}
@@ -176,7 +209,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
         <Card className="border-info-border bg-accent-soft/60">
           <div className="flex gap-3">
             <BookOpen className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
-            <div className="min-w-0 text-sm leading-relaxed">
+            <div lang={result.language} className="min-w-0 text-sm leading-relaxed">
               <FormattedText text={result.explanation ?? ""} />
               <p className="mt-3 text-xs text-text-muted">
                 General answer from the dataset&apos;s description — no query was run, so it contains no calculated numbers.
@@ -193,7 +226,9 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
     return (
       <div className="space-y-3">
         {meta}
-        <Alert kind="info" title="That's outside what I can help with">{result.error}</Alert>
+        <Alert kind="info" title="That's outside what I can help with">
+          <span lang={result.language}>{result.error}</span>
+        </Alert>
       </div>
     );
   }
@@ -203,7 +238,7 @@ function ResultView({ result, datasets }: { result: AskResponse; datasets: Datas
       <div className="space-y-3">
         {meta}
         <Alert kind="info" title="Your data can't answer this question">
-          {result.error ?? "Try rephrasing, or upload a dataset that contains this information."}
+          <span lang={result.language}>{result.error ?? "Try rephrasing, or upload a dataset that contains this information."}</span>
         </Alert>
         <AvailableColumns datasets={datasets} />
         {feedback}
@@ -261,12 +296,25 @@ function AskPageContent() {
   const newestFirst = sortNewestFirst(datasets.data);
   const scopeDataset = newestFirst.find((d) => d.id === scope);
   const activeScope = scopeDataset ? scope : ""; // ignore an id that isn't (or is no longer) ours
+  // Rendered only in the browser (inside Suspense, after useSearchParams), so localStorage is there.
+  const [language, setLanguageState] = useState<LanguageChoice>(() => {
+    const saved = typeof window === "undefined" ? null : window.localStorage.getItem(LANGUAGE_KEY);
+    return saved === "en" || saved === "am" ? saved : "auto";
+  });
+  const setLanguage = (value: LanguageChoice) => {
+    setLanguageState(value);
+    window.localStorage.setItem(LANGUAGE_KEY, value);
+  };
+  const suggestionLanguage = language === "am" ? "am" : "en";
 
   // Built from the uploaded data's own columns and values; refreshes when datasets change.
   const datasetKey = datasets.data?.map((d) => `${d.id}:${d.version}`).join(",") ?? "";
   const suggestions = useQuery({
-    queryKey: ["suggestions", datasetKey, activeScope],
-    queryFn: () => api<Suggestion[]>(`/ask/suggestions${activeScope ? `?dataset_id=${activeScope}` : ""}`),
+    queryKey: ["suggestions", datasetKey, activeScope, suggestionLanguage],
+    queryFn: () =>
+      api<Suggestion[]>(
+        `/ask/suggestions?language=${suggestionLanguage}${activeScope ? `&dataset_id=${activeScope}` : ""}`,
+      ),
     enabled: !!datasets.data?.length,
     staleTime: Infinity,
   });
@@ -282,7 +330,9 @@ function AskPageContent() {
 
   const ask = useMutation({
     mutationFn: ({ q, datasetId, followUpOf }: { q: string; datasetId: string | null; followUpOf: string | null }) =>
-      api<AskResponse>("/ask", { json: { question: q, explain: false, dataset_id: datasetId, follow_up_of: followUpOf } }),
+      api<AskResponse>("/ask", {
+        json: { question: q, explain: false, dataset_id: datasetId, follow_up_of: followUpOf, language },
+      }),
     onSuccess: (result, { followUpOf }) => {
       setTurns((prev) => (followUpOf ? [...prev, result] : [result]));
       setFollowUp(true);
@@ -329,6 +379,7 @@ function AskPageContent() {
         }}
         label="Ask about"
       />
+      <LanguagePicker value={language} onChange={setLanguage} />
 
       <form
         onSubmit={(e) => {
@@ -375,8 +426,12 @@ function AskPageContent() {
             }}
             placeholder={
               followingUp
-                ? 'Ask a follow-up, e.g. "now only for last month" or "split it by branch"'
-                : scopeDataset
+                ? language === "am"
+                  ? "ተከታይ ጥያቄ ይጠይቁ፣ ለምሳሌ «አሁን ለቦሌ ብቻ» ወይም «በወር ከፋፍለህ አሳየኝ»"
+                  : 'Ask a follow-up, e.g. "now only for last month" or "split it by branch"'
+                : language === "am"
+                  ? `ጥያቄዎን በአማርኛ ይጻፉ፣ ለምሳሌ ${suggestions.data?.[0]?.question ?? "ባለፈው ወር በብዛት የተሸጠው ምርት የትኛው ነው?"}`
+                  : scopeDataset
                 ? `Ask about "${scopeDataset.name}", e.g. ${suggestions.data?.[0]?.question ?? ""}`
                 : `e.g. ${suggestions.data?.[0]?.question ?? "Which product sold the most last month?"}`
             }
@@ -400,6 +455,7 @@ function AskPageContent() {
                 type="button"
                 disabled={ask.isPending}
                 onClick={() => submit(s.question, s.dataset_id, true)}
+                lang={suggestionLanguage}
                 className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
               >
                 {s.question}

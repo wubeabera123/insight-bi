@@ -118,6 +118,14 @@ changes the previous query instead of starting over. History, dashboards and exp
 conversation ("Revenue by branch → now only for Hawassa"). An earlier answer that reads columns the
 person can't see is never used.
 
+## Amharic (አማርኛ)
+
+Ask in Amharic and the summary, "about your data" answers and messages come back in Amharic
+(or pick "Answer in: English / አማርኛ" on the Ask page). The SQL still uses the data's own
+values (ቦሌ → `'Bole'`). Ethiopian-calendar dates in a question ("በመስከረም 2019", "2018 ዓ.ም")
+are converted to exact Gregorian ranges in code (`app/ai/language.py`), not left to the model.
+Suggested questions are available in Amharic, and PDF exports embed an Ethiopic font.
+
 ## Explain a change ("why did sales drop?")
 The **Insights** page compares a measure between two periods (default: the latest complete month vs. the one before)
 and shows exactly where the change came from:
@@ -242,4 +250,4 @@ docker-compose.yml     # db + backend
 - [x] Export answers and the dashboard to Excel / PDF / PowerPoint (native, editable charts; respects column permissions)
 - [x] Follow-up questions that keep context ("now only for Hawassa"): the AI sees the earlier questions and their SQL
 - [x] Re-upload a newer version of a dataset, keeping history: same dataset (dashboards keep working), column changes shown first, the last 5 versions kept, preview and restore
-- [ ] Amharic questions and answers
+- [x] Amharic questions and answers: answers in the question's language (or a chosen one), Ethiopian-calendar dates converted exactly, Amharic suggestions, Amharic in PDF exports

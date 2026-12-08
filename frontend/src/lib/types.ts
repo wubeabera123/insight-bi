@@ -127,7 +127,10 @@ export interface AskResponse {
   glossary_terms: string[]; // company definitions the AI followed
   follow_up_of: string | null; // the earlier answer this follow-up built on
   context: string | null; // earlier questions of the conversation ("Revenue by branch → Only October")
+  language: AnswerLanguage; // language of the explanation and messages
 }
+
+export type AnswerLanguage = "en" | "am"; // English, Amharic
 
 export type Feedback = "up" | "down";
 
@@ -154,6 +157,7 @@ export interface QueryLog {
   feedback_note: string | null;
   follow_up_of_id: string | null;
   context: string | null; // earlier questions when this was a follow-up
+  language: AnswerLanguage | null;
 }
 
 // ---------- Insights: "why did X change?" ----------

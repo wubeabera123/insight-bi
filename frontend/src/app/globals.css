@@ -106,12 +106,13 @@
   --color-info-text: var(--info-text);
   --color-neutral-soft: var(--neutral-soft);
   --color-chart-surface: var(--chart-surface);
-  --font-sans: var(--font-geist-sans);
+  /* Geist has no Ge'ez letters: Amharic falls back to an Ethiopic font (Ebrima/Nyala ship with Windows). */
+  --font-sans: var(--font-geist-sans), "Noto Sans Ethiopic", "Abyssinica SIL", Ebrima, Nyala, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--text);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-sans);
 }

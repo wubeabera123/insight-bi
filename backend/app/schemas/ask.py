@@ -9,6 +9,8 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500, examples=["Which branch had the highest revenue last month?"])
     dataset_id: uuid.UUID | None = Field(default=None, description="Answer only from this dataset (default: all of them)")
     explain: bool = Field(default=True, description="Also ask the AI for a plain-language summary")
+    language: Literal["auto", "en", "am"] = Field(
+        default="auto", description="Answer language: 'am' (Amharic), 'en', or 'auto' = the question's own")
     follow_up_of: uuid.UUID | None = Field(
         default=None, description="Id of an earlier answer this question follows up on (e.g. 'now only for Hawassa')")
 
@@ -31,6 +33,7 @@ class AskResponse(BaseModel):
     glossary_terms: list[str] = []  # company definitions (glossary) the AI followed
     follow_up_of: uuid.UUID | None = None  # the earlier answer this follow-up built on
     context: str | None = None  # the earlier questions of the conversation
+    language: Literal["en", "am"] = "en"  # language of the explanation and messages
 
 
 class QueryLogOut(BaseModel):
@@ -52,6 +55,7 @@ class QueryLogOut(BaseModel):
     feedback_note: str | None = None
     follow_up_of_id: uuid.UUID | None = None
     context: str | None = None  # earlier questions when this was a follow-up
+    language: str | None = None  # answer language
 
 
 class FeedbackIn(BaseModel):

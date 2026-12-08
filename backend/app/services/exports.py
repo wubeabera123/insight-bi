@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
@@ -19,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.executor import QueryExecutionError, execute_readonly
+from app.ai.language import ETHIOPIC
 from app.ai.sql_guard import UnsafeSQLError, validate_sql
 from app.core.config import get_settings
 from app.models import Dataset, Membership, QueryLog
@@ -303,6 +305,30 @@ def to_xlsx(title: str, subtitle: str, sections: list[Section]) -> bytes:
 
 # ---------- PDF ----------
 
+# Fonts with Ge'ez letters (Amharic); Helvetica has none. Installed in the Docker image.
+ETHIOPIC_FONTS = ["/usr/share/fonts/truetype/abyssinica/AbyssinicaSIL-Regular.ttf",
+                  "/usr/share/fonts/truetype/noto/NotoSansEthiopic-Regular.ttf"]
+
+
+def _pdf_font(title: str, subtitle: str, sections: list[Section]) -> tuple[str, str]:
+    """(regular, bold) font names: Helvetica, or an Ethiopic font when the text has Amharic."""
+    texts = [title, subtitle] + [t for s in sections for t in (s.title, s.question, s.explanation, s.error, *s.columns)
+                                 if t] + [v for s in sections for r in s.rows for v in r if isinstance(v, str)]
+    if not any(ETHIOPIC.search(t) for t in texts):
+        return "Helvetica", "Helvetica-Bold"
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    path = next((p for p in ETHIOPIC_FONTS if Path(p).exists()), None)
+    if path is None:
+        return "Helvetica", "Helvetica-Bold"  # no font installed: Amharic shows as boxes, the rest is fine
+    if "Ethiopic" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("Ethiopic", path))
+        pdfmetrics.registerFontFamily("Ethiopic", normal="Ethiopic", bold="Ethiopic", italic="Ethiopic",
+                                      boldItalic="Ethiopic")
+    return "Ethiopic", "Ethiopic"  # it has no bold: headings stay regular
+
+
 def to_pdf(title: str, subtitle: str, sections: list[Section]) -> bytes:
     from reportlab.graphics.charts.barcharts import VerticalBarChart
     from reportlab.graphics.charts.legends import Legend
@@ -318,8 +344,12 @@ def to_pdf(title: str, subtitle: str, sections: list[Section]) -> bytes:
     page = landscape(A4) if wide else A4
     width = page[0] - 3 * cm
     styles = getSampleStyleSheet()
+    regular, bold = _pdf_font(title, subtitle, sections)
+    if regular != "Helvetica":
+        for name in ("BodyText", "Title", "Heading2"):
+            styles[name].fontName = regular
     cell = ParagraphStyle("cell", parent=styles["BodyText"], fontSize=8, leading=10)
-    head = ParagraphStyle("head", parent=cell, fontName="Helvetica-Bold")
+    head = ParagraphStyle("head", parent=cell, fontName=bold)
     muted = ParagraphStyle("muted", parent=styles["BodyText"], textColor=colors.HexColor("#5C6170"))
     palette = [colors.HexColor(f"#{c}") for c in SERIES_COLORS]
 
@@ -340,7 +370,7 @@ def to_pdf(title: str, subtitle: str, sections: list[Section]) -> bytes:
         plot.data = [values for _, values in chart.series]
         step = max(1, len(chart.labels) // 12)  # at most ~12 x-axis labels
         plot.categoryAxis.categoryNames = [lbl if i % step == 0 else "" for i, lbl in enumerate(chart.labels)]
-        plot.categoryAxis.labels.fontName = plot.valueAxis.labels.fontName = "Helvetica"
+        plot.categoryAxis.labels.fontName = plot.valueAxis.labels.fontName = regular
         plot.categoryAxis.labels.fontSize, plot.categoryAxis.labels.angle = 7, 30 if len(chart.labels) > 6 else 0
         plot.categoryAxis.labels.boxAnchor = "ne" if len(chart.labels) > 6 else "n"
         plot.valueAxis.labels.fontSize = 7
@@ -355,7 +385,7 @@ def to_pdf(title: str, subtitle: str, sections: list[Section]) -> bytes:
         if len(chart.series) > 1:
             legend = Legend()
             legend.x, legend.y, legend.fontSize, legend.alignment = 1.5 * cm, 6.9 * cm, 7, "right"
-            legend.fontName = "Helvetica"
+            legend.fontName = regular
             legend.columnMaximum, legend.colorNamePairs = 1, list(zip(palette, [n for n, _ in chart.series]))
             legend.dx = legend.dy = 6
             d.add(legend)
