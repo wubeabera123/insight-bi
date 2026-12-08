@@ -239,7 +239,7 @@ docker-compose.yml     # db + backend
 
 ### Next: features for companies (in order)
 - [x] Saved questions & dashboard (tiles refresh by re-running saved SQL; no AI cost)
-- [x] Database connections: PostgreSQL import + Sync now (MySQL / SQL Server next)
+- [x] Database connections: PostgreSQL, MySQL / MariaDB and SQL Server import + Sync now (read-only sessions, SSRF guard, encrypted passwords)
 - [x] Answer feedback (👍/👎): liked answers become few-shot examples for similar questions; History filter by rating
 - [x] Scheduled email reports (dashboard tiles by email daily/weekly/monthly; GitHub Actions cron + in-process checker)
 - [x] Alerts: a dashboard number goes above/below a limit or drops/rises by N%; email once, with history

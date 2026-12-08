@@ -2,15 +2,21 @@
 
 Tables are COPIED into the organization's own schema (an "extract"), not queried in
 place: every InsightBI feature then works on them unchanged, and AI-written SQL never
-runs on the company's production database. Only plain `SELECT * ... LIMIT` reads do.
+runs on the company's database. Only plain `SELECT * ... LIMIT` reads do, built here
+from table names the database itself listed (quoted as identifiers, never user text).
 
-The source session is forced read-only with a statement timeout, and we connect to
-the IP we checked against the SSRF guard (see app.core.network).
+Supported: PostgreSQL (psycopg), MySQL / MariaDB (PyMySQL) and SQL Server (pymssql).
+Every source is reached at the IP we checked against the SSRF guard (app.core.network),
+with a statement timeout; PostgreSQL and MySQL sessions are also set read-only. SQL Server
+has no read-only session switch, so use a login with read access only (db_datareader).
 """
 
+import ssl
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, Iterator
 
 import pandas as pd
 import psycopg
@@ -23,7 +29,16 @@ from app.core.network import BlockedHostError, resolve_public_host
 from app.models import DataConnection, Dataset, Membership
 from app.services.ingestion import MAX_ROWS, IngestionError, ingest_dataframe, replace_dataset_data
 
-SSL_MODES = ("disable", "prefer", "require", "verify-ca", "verify-full")
+KINDS = {"postgresql": "PostgreSQL", "mysql": "MySQL / MariaDB", "sqlserver": "SQL Server"}
+DEFAULT_PORTS = {"postgresql": 5432, "mysql": 3306, "sqlserver": 1433}
+# We connect to the checked IP, so the certificate's host name can't be verified (verify-full)
+# except by PostgreSQL, which takes the host name and the IP separately.
+SSL_MODES = {
+    "postgresql": ("disable", "prefer", "require", "verify-ca", "verify-full"),
+    "mysql": ("disable", "prefer", "require", "verify-ca"),
+    "sqlserver": ("disable", "prefer", "require"),
+}
+DEFAULT_SCHEMAS = {"postgresql": "public", "sqlserver": "dbo"}  # MySQL: the database itself
 MAX_TABLES_LISTED = 500
 MAX_TABLES_PER_IMPORT = 10
 MAX_CONNECTIONS_PER_ORG = 10
@@ -42,6 +57,7 @@ class ConnectionParams:
     username: str
     password: str
     ssl_mode: str = "require"
+    kind: str = "postgresql"
 
 
 @dataclass
@@ -57,14 +73,25 @@ class SourceTable:
 
 # ---------- talking to the source database ----------
 
-def _connect(params: ConnectionParams) -> psycopg.Connection:
-    if params.ssl_mode not in SSL_MODES:
-        raise ConnectionError_(f"SSL mode must be one of: {', '.join(SSL_MODES)}")
+def _checked_ip(params: ConnectionParams) -> str:
+    if params.kind not in KINDS:
+        raise ConnectionError_(f"Database type must be one of: {', '.join(KINDS)}")
+    if params.ssl_mode not in SSL_MODES[params.kind]:
+        raise ConnectionError_(f"SSL mode for {KINDS[params.kind]} must be one of: {', '.join(SSL_MODES[params.kind])}")
     try:
-        ip = resolve_public_host(params.host, params.port)
+        return resolve_public_host(params.host, params.port)
     except BlockedHostError as exc:
         raise ConnectionError_(str(exc)) from exc
+
+
+def _connect(params: ConnectionParams):
+    """A DB-API connection to the source (use it with `with`)."""
+    ip = _checked_ip(params)
     try:
+        if params.kind == "mysql":
+            return _connect_mysql(params, ip)
+        if params.kind == "sqlserver":
+            return _connect_sqlserver(params, ip)
         return psycopg.connect(
             host=params.host,  # kept for TLS certificate checks
             hostaddr=ip,  # ...but we connect to the address we just checked
@@ -77,27 +104,84 @@ def _connect(params: ConnectionParams) -> psycopg.Connection:
             application_name="insightbi-import",
             options=f"-c default_transaction_read_only=on -c statement_timeout={SOURCE_STATEMENT_TIMEOUT_MS}",
         )
-    except psycopg.OperationalError as exc:
+    except ConnectionError_:
+        raise
+    except Exception as exc:  # each driver has its own error classes
         raise ConnectionError_(_friendly(exc)) from exc
+
+
+def _connect_mysql(params: ConnectionParams, ip: str):
+    import pymysql
+
+    def connect(tls: ssl.SSLContext | None):
+        return pymysql.connect(host=ip, port=params.port, user=params.username, password=params.password,
+                               database=params.database, connect_timeout=10,
+                               read_timeout=SOURCE_STATEMENT_TIMEOUT_MS // 1000 + 5, charset="utf8mb4",
+                               ssl=tls, program_name="insightbi-import")
+
+    tls = None
+    if params.ssl_mode != "disable":
+        tls = ssl.create_default_context()
+        tls.check_hostname = False  # we connect to the IP (see SSL_MODES)
+        if params.ssl_mode != "verify-ca":
+            tls.verify_mode = ssl.CERT_NONE  # encrypted, certificate not checked
+    try:
+        conn = connect(tls)
+    except pymysql.err.OperationalError:
+        if params.ssl_mode != "prefer":
+            raise
+        conn = connect(None)  # prefer: plain connection when the server has no TLS
+    with conn.cursor() as cur:
+        cur.execute("SET SESSION TRANSACTION READ ONLY")
+        try:  # MySQL 5.7+ (milliseconds); MariaDB has max_statement_time (seconds) instead
+            cur.execute(f"SET SESSION MAX_EXECUTION_TIME = {SOURCE_STATEMENT_TIMEOUT_MS}")
+        except pymysql.err.MySQLError:
+            cur.execute(f"SET SESSION max_statement_time = {SOURCE_STATEMENT_TIMEOUT_MS // 1000}")
+    return conn
+
+
+def _connect_sqlserver(params: ConnectionParams, ip: str):
+    import pymssql
+
+    return pymssql.connect(server=ip, port=str(params.port), user=params.username, password=params.password,
+                           database=params.database, login_timeout=10, timeout=SOURCE_STATEMENT_TIMEOUT_MS // 1000,
+                           appname="insightbi-import", tds_version="7.4", read_only=True, use_datetime2=True,
+                           encryption={"disable": "off", "prefer": "request", "require": "require"}[params.ssl_mode])
 
 
 def _friendly(exc: Exception) -> str:
     text = str(exc).strip().splitlines()[0] if str(exc).strip() else "connection failed"
-    lowered = text.lower()
-    if "password authentication failed" in lowered:
+    lowered = str(exc).lower()
+    if any(s in lowered for s in ("password authentication failed", "access denied for user", "login failed for user")):
         return "Wrong username or password"
-    if "timeout" in lowered or "timed out" in lowered:
+    if any(s in lowered for s in ("timeout", "timed out", "can't connect", "unavailable or does not exist",
+                                  "connection refused")):
         return "The database did not answer in time (check host, port and firewall)"
-    if "does not exist" in lowered and "database" in lowered:
-        return "That database does not exist on the server"
-    if "ssl" in lowered:
+    if ("does not exist" in lowered and "database" in lowered) or "unknown database" in lowered \
+            or "cannot open database" in lowered:
+        return "That database does not exist on the server (or this login can't open it)"
+    if "ssl" in lowered or "tls" in lowered:
         return f"SSL problem: {text}"
     return f"Could not connect: {text}"
 
 
-def list_tables(params: ConnectionParams) -> list[SourceTable]:
+@contextmanager
+def _cursor(params: ConnectionParams) -> Iterator[Any]:
+    conn = _connect(params)
+    try:
+        cur = conn.cursor()
+        try:
+            yield cur
+        finally:
+            cur.close()
+            conn.rollback()  # nothing is ever written; end the read transaction
+    finally:
+        conn.close()
+
+
+_LIST_TABLES = {
     # The query takes a parameter, so psycopg reads every % as a placeholder: a literal % is %%.
-    query = """
+    "postgresql": """
         SELECT t.table_schema, t.table_name, GREATEST(c.reltuples, 0)::bigint
         FROM information_schema.tables t
         LEFT JOIN pg_namespace n ON n.nspname = t.table_schema
@@ -107,10 +191,46 @@ def list_tables(params: ConnectionParams) -> list[SourceTable]:
           AND t.table_schema NOT LIKE 'pg_toast%%'
         ORDER BY t.table_schema, t.table_name
         LIMIT %s
-    """
-    with _connect(params) as conn, conn.cursor() as cur:
-        cur.execute(query, (MAX_TABLES_LISTED,))
-        return [SourceTable(schema, name, rows or None) for schema, name, rows in cur.fetchall()]
+    """,
+    "mysql": """
+        SELECT table_schema, table_name, table_rows
+        FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_type IN ('BASE TABLE', 'VIEW')
+        ORDER BY table_name
+        LIMIT %s
+    """,
+    "sqlserver": """
+        SELECT TOP (%d) s.name, o.name,
+               (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1))
+        FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+        WHERE o.type IN ('U', 'V') AND o.is_ms_shipped = 0
+        ORDER BY s.name, o.name
+    """,
+}
+
+
+def list_tables(params: ConnectionParams) -> list[SourceTable]:
+    with _cursor(params) as cur:
+        try:
+            cur.execute(_LIST_TABLES[params.kind], (MAX_TABLES_LISTED,))
+            rows = cur.fetchall()
+        except ConnectionError_:
+            raise
+        except Exception as exc:
+            raise ConnectionError_(f"Could not list the tables: {_friendly(exc)}") from exc
+    return [SourceTable(str(schema), str(name), int(n) if n else None) for schema, name, n in rows]
+
+
+def select_all(kind: str, table: SourceTable):
+    """`SELECT * FROM <schema>.<table>` with the row limit as a parameter, identifiers quoted
+    the way each database quotes them (a quote inside a name is doubled)."""
+    if kind == "mysql":
+        quote = lambda name: "`" + name.replace("`", "``") + "`"  # noqa: E731
+        return f"SELECT * FROM {quote(table.schema)}.{quote(table.name)} LIMIT %s"
+    if kind == "sqlserver":
+        quote = lambda name: "[" + name.replace("]", "]]") + "]"  # noqa: E731
+        return f"SELECT TOP (%d) * FROM {quote(table.schema)}.{quote(table.name)}"
+    return sql.SQL("SELECT * FROM {}.{} LIMIT %s").format(sql.Identifier(table.schema), sql.Identifier(table.name))
 
 
 def read_table(params: ConnectionParams, qualified: str) -> pd.DataFrame:
@@ -120,17 +240,23 @@ def read_table(params: ConnectionParams, qualified: str) -> pd.DataFrame:
     table = available.get(qualified)
     if table is None:
         raise ConnectionError_(f"Table '{qualified}' was not found in this database")
-    statement = sql.SQL("SELECT * FROM {}.{} LIMIT %s").format(sql.Identifier(table.schema), sql.Identifier(table.name))
-    with _connect(params) as conn, conn.cursor() as cur:
+    with _cursor(params) as cur:
         try:
-            cur.execute(statement, (MAX_ROWS + 1,))
+            cur.execute(select_all(params.kind, table), (MAX_ROWS + 1,))
             rows = cur.fetchall()
-        except psycopg.Error as exc:
+        except Exception as exc:
             raise ConnectionError_(f"Could not read {qualified}: {_friendly(exc)}") from exc
-        columns = [d.name for d in cur.description or []]
+        columns = [d[0] for d in cur.description or []]
     if len(rows) > MAX_ROWS:
         raise ConnectionError_(f"{qualified} has more than {MAX_ROWS:,} rows; that's above the import limit")
-    return pd.DataFrame(rows, columns=columns)
+    return pd.DataFrame([tuple(r) for r in rows], columns=columns)
+
+
+def dataset_name(kind: str, database: str, qualified: str) -> str:
+    """'public.orders' -> 'orders' (the default schema needs no mention); 'sales.orders' -> 'sales orders'."""
+    schema, _, table = qualified.partition(".")
+    default = database if kind == "mysql" else DEFAULT_SCHEMAS.get(kind)
+    return table if schema == default else f"{schema} {table}"
 
 
 # ---------- stored connections ----------
@@ -141,7 +267,7 @@ def params_of(connection: DataConnection) -> ConnectionParams:
     except DecryptionError as exc:
         raise ConnectionError_(str(exc)) from exc
     return ConnectionParams(connection.host, connection.port, connection.database,
-                            connection.username, password, connection.ssl_mode)
+                            connection.username, password, connection.ssl_mode, connection.kind or "postgresql")
 
 
 def get_connection(db: Session, membership: Membership, connection_id: uuid.UUID) -> DataConnection:
@@ -171,7 +297,7 @@ def create_connection(db: Session, membership: Membership, name: str, params: Co
         organization_id=membership.organization_id,
         created_by_id=membership.user_id,
         name=name.strip()[:200] or params.database,
-        kind="postgresql",
+        kind=params.kind,
         host=params.host.strip(),
         port=params.port,
         database=params.database,
@@ -198,7 +324,7 @@ def import_tables(
     for qualified in dict.fromkeys(tables):  # de-duplicate, keep order
         try:
             df = read_table(params, qualified)
-            name = qualified.split(".", 1)[1] if qualified.startswith("public.") else qualified.replace(".", " ")
+            name = dataset_name(connection.kind, connection.database, qualified)
             datasets.append(ingest_dataframe(
                 db, membership, df, name, f"{connection.name}: {qualified}",
                 connection_id=connection.id, source_table=qualified,

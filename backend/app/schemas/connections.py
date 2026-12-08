@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -7,12 +8,16 @@ from app.schemas.dataset import DatasetOut
 
 
 class ConnectionParamsIn(BaseModel):
+    kind: Literal["postgresql", "mysql", "sqlserver"] = Field(
+        default="postgresql", description="postgresql, mysql (also MariaDB) or sqlserver")
     host: str = Field(min_length=1, max_length=255, examples=["ep-cool-name.eu-central-1.aws.neon.tech"])
     port: int = Field(default=5432, ge=1, le=65535)
     database: str = Field(min_length=1, max_length=255)
     username: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1, max_length=1024)
-    ssl_mode: str = Field(default="require", description="disable | prefer | require | verify-ca | verify-full")
+    ssl_mode: str = Field(default="require", description=(
+        "disable | prefer | require | verify-ca | verify-full (PostgreSQL); MySQL: up to verify-ca; "
+        "SQL Server: disable | prefer | require"))
 
 
 class ConnectionCreate(ConnectionParamsIn):

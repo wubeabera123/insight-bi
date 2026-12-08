@@ -7,12 +7,58 @@ import { useState } from "react";
 import { Alert, Button, Card, Field } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
-import type { Dataset, DbConnection, SourceTable } from "@/lib/types";
+import type { Dataset, DbConnection, DbKind, SourceTable } from "@/lib/types";
 
-const EMPTY = { name: "", host: "", port: "5432", database: "", username: "", password: "", ssl_mode: "require" };
+/** Each database: its default port and the SSL choices it supports (we connect to a checked IP,
+ * so only PostgreSQL can also verify the certificate's host name). */
+const KINDS: Record<DbKind, { label: string; port: string; ssl: [string, string][]; tip: string }> = {
+  postgresql: {
+    label: "PostgreSQL",
+    port: "5432",
+    ssl: [
+      ["require", "Required (recommended)"],
+      ["verify-full", "Required + verify certificate"],
+      ["prefer", "Use if available"],
+      ["disable", "Off (local databases only)"],
+    ],
+    tip: "Use a read-only database user.",
+  },
+  mysql: {
+    label: "MySQL / MariaDB",
+    port: "3306",
+    ssl: [
+      ["require", "Required (recommended)"],
+      ["verify-ca", "Required + verify certificate"],
+      ["prefer", "Use if available"],
+      ["disable", "Off (local databases only)"],
+    ],
+    tip: "Use a user with SELECT permission only.",
+  },
+  sqlserver: {
+    label: "SQL Server",
+    port: "1433",
+    ssl: [
+      ["require", "Encrypt (recommended)"],
+      ["prefer", "Encrypt if available"],
+      ["disable", "Off (local databases only)"],
+    ],
+    tip: "Use a login with read access only (the db_datareader role).",
+  },
+};
+
+const EMPTY = {
+  kind: "postgresql" as DbKind,
+  name: "",
+  host: "",
+  port: "5432",
+  database: "",
+  username: "",
+  password: "",
+  ssl_mode: "require",
+};
 
 function params(form: typeof EMPTY) {
-  return { ...form, port: Number(form.port) || 5432 };
+  return { ...form, port: Number(form.port) || Number(KINDS[form.kind].port) };
 }
 
 /** Pick tables of a saved connection and import them as datasets. */
@@ -96,7 +142,7 @@ function ConnectionRow({ connection }: { connection: DbConnection }) {
         <div className="min-w-0">
           <p className="font-medium">{connection.name}</p>
           <p className="truncate font-mono text-xs text-text-muted">
-            {connection.username}@{connection.host}:{connection.port}/{connection.database}
+            {`${KINDS[connection.kind]?.label ?? connection.kind} · ${connection.username}@${connection.host}:${connection.port}/${connection.database}`}
           </p>
           <p className="mt-1 text-xs text-text-secondary">
             {connection.dataset_count} imported table{connection.dataset_count === 1 ? "" : "s"}
@@ -165,8 +211,8 @@ export function ConnectionsPanel() {
         <div>
           <h2 className="flex items-center gap-2 font-medium"><Plug className="size-4" aria-hidden /> Connect a database</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Import tables from your company&apos;s PostgreSQL database. They are copied into InsightBI and refreshed
-            with <strong className="text-text">Sync now</strong>. Use a read-only database user.
+            Import tables from your company&apos;s PostgreSQL, MySQL / MariaDB or SQL Server database. They are copied
+            into InsightBI and refreshed with <strong className="text-text">Sync now</strong>. Use a read-only database user.
           </p>
         </div>
         {!open && <Button variant="secondary" onClick={() => setOpen(true)}>Add connection</Button>}
@@ -180,6 +226,28 @@ export function ConnectionsPanel() {
             save.mutate();
           }}
         >
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Database type">
+            {(Object.keys(KINDS) as DbKind[]).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                role="radio"
+                aria-checked={form.kind === kind}
+                onClick={() => {
+                  // new defaults for port and SSL, unless the user already typed a custom port
+                  const customPort = !Object.values(KINDS).some((k) => k.port === form.port);
+                  setForm((f) => ({ ...f, kind, port: customPort ? f.port : KINDS[kind].port, ssl_mode: "require" }));
+                  test.reset();
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  form.kind === kind ? "border-accent bg-accent-soft text-accent" : "border-border text-text-secondary hover:text-text"
+                }`}
+              >
+                {KINDS[kind].label}
+              </button>
+            ))}
+            <span className="text-xs text-text-muted">{KINDS[form.kind].tip}</span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name" placeholder="e.g. Sales database" value={form.name} onChange={set("name")} required />
             <Field label="Host" placeholder="db.example.com" value={form.host} onChange={set("host")} required />
@@ -194,10 +262,11 @@ export function ConnectionsPanel() {
                 onChange={set("ssl_mode")}
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
               >
-                <option value="require">Required (recommended)</option>
-                <option value="verify-full">Required + verify certificate</option>
-                <option value="prefer">Use if available</option>
-                <option value="disable">Off (local databases only)</option>
+                {KINDS[form.kind].ssl.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>

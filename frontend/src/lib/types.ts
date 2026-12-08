@@ -267,10 +267,12 @@ export interface TileData {
 
 // ---------- Database connections ----------
 
+export type DbKind = "postgresql" | "mysql" | "sqlserver";
+
 export interface DbConnection {
   id: string;
   name: string;
-  kind: string;
+  kind: DbKind;
   host: string;
   port: number;
   database: string;

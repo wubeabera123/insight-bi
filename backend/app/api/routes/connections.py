@@ -35,7 +35,8 @@ router = APIRouter(prefix="/connections", tags=["connections"])
 
 
 def _params(data: ConnectionParamsIn) -> ConnectionParams:
-    return ConnectionParams(data.host, data.port, data.database, data.username, data.password, data.ssl_mode)
+    return ConnectionParams(data.host, data.port, data.database, data.username, data.password, data.ssl_mode,
+                            data.kind)
 
 
 def _tables_out(tables: list[SourceTable]) -> list[SourceTableOut]:
@@ -68,7 +69,7 @@ def add_connection(data: ConnectionCreate, db: DbSession, membership: DataManage
         connection = create_connection(db, membership, data.name, _params(data))
     except ConnectionError_ as exc:
         raise _bad(exc)
-    record("connection.added", connection, connection.name, host=data.host, database=data.database)
+    record("connection.added", connection, connection.name, kind=data.kind, host=data.host, database=data.database)
     return _out(db, connection)
 
 

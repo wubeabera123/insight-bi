@@ -21,3 +21,5 @@ pgvector==0.4.1
 reportlab==4.2.5
 chardet==5.2.0  # reportlab needs chardet; requests 2.32 supports only <6
 python-pptx==1.0.2
+PyMySQL==1.1.1  # MySQL / MariaDB connections
+pymssql==2.3.2  # SQL Server connections (wheels include FreeTDS)
