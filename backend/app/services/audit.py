@@ -20,6 +20,8 @@ ACTIONS: dict[str, str] = {
     "dataset.uploaded": "Uploaded a dataset",
     "dataset.imported": "Imported a dataset from a database",
     "dataset.deleted": "Deleted a dataset",
+    "dataset.replaced": "Uploaded new data for a dataset",
+    "dataset.restored": "Restored earlier data of a dataset",
     "dataset.access_changed": "Changed column access",
     "connection.added": "Added a database connection",
     "connection.synced": "Synced a database connection",

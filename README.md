@@ -182,6 +182,7 @@ docker compose exec backend python -m evals.run --ids best_day  # specific cases
 | Accounts | Email verification before first login (signed 24 h links, rate-limited resend); Google sign-in can't be hijacked by an unverified account using the same email |
 | Data isolation | Each organization's uploads live in their own Postgres schema |
 | SQL guard | Parses SQL into a syntax tree; rejects writes, DDL, multiple statements, unknown/qualified tables, `pg_*` functions |
+| Dataset versions | A newer upload replaces the rows in the same table; the previous rows move to a separate history schema the AI role has no access to; restore makes a new version, so nothing is overwritten |
 | Column permissions | Restricted columns (salary, cost...) are left out of the AI's schema, and every query a member runs is rewritten so restricted tables only expose their visible columns: `SELECT *`, saved tiles, reports and a tricked AI can't read them |
 | Audit log | Every change (data, access, reports, alerts, team) is recorded with who, when and IP; a trigger refuses UPDATE/DELETE on the log; CSV export neutralises spreadsheet formulas |
 | Exports | Any answer or the whole dashboard to Excel (formatted data, native chart, the SQL), PDF (report with charts) or PowerPoint (editable charts, explanation in the notes); re-run on the latest data with column permissions applied; every export is audited |
@@ -240,5 +241,5 @@ docker-compose.yml     # db + backend
 - [x] Audit log: who changed what, when and from where; append-only (database trigger), filters, CSV export
 - [x] Export answers and the dashboard to Excel / PDF / PowerPoint (native, editable charts; respects column permissions)
 - [x] Follow-up questions that keep context ("now only for Hawassa"): the AI sees the earlier questions and their SQL
-- [ ] Re-upload a newer version of a dataset, keeping history
+- [x] Re-upload a newer version of a dataset, keeping history: same dataset (dashboards keep working), column changes shown first, the last 5 versions kept, preview and restore
 - [ ] Amharic questions and answers

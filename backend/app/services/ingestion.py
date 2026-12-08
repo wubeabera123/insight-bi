@@ -8,14 +8,14 @@ from typing import Any
 
 import pandas as pd
 from pandas.api import types as ptypes
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy import types as sa_types
 from sqlalchemy.orm import Session
 
 from app.ai.executor import ensure_reader_role
 from app.ai.schema_context import profile_columns
-from app.core.identifiers import assert_identifier, org_schema_name
-from app.models import Dataset, Membership
+from app.core.identifiers import assert_identifier, org_history_schema_name, org_schema_name
+from app.models import Dataset, DatasetVersion, Membership
 
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 MAX_ROWS = 500_000
@@ -213,6 +213,9 @@ def ingest_dataframe(
         source_table=source_table,
     )
     db.add(dataset)
+    db.flush()
+    db.add(DatasetVersion(dataset_id=dataset.id, version=1, created_by_id=membership.user_id,
+                          source_filename=dataset.source_filename, row_count=dataset.row_count, columns=labels))
     db.commit()
     db.refresh(dataset)
     return dataset
@@ -228,6 +231,9 @@ def replace_dataset_data(db: Session, dataset: Dataset, df: pd.DataFrame) -> Dat
     conn.execute(text(f'DROP TABLE IF EXISTS "{schema}"."{table}"'))
     dataset.columns = _write_table(conn, dataset.organization_id, table, df, sql_types, labels)
     dataset.row_count = len(df)
+    db.execute(update(DatasetVersion)  # a sync refreshes the current version, it doesn't add one
+               .where(DatasetVersion.dataset_id == dataset.id, DatasetVersion.version == dataset.version)
+               .values(row_count=dataset.row_count, columns=dataset.columns))
     db.commit()
     db.refresh(dataset)
     return dataset
@@ -257,5 +263,10 @@ def delete_dataset(db: Session, dataset: Dataset) -> None:
     schema = assert_identifier(dataset.schema_name)
     table = assert_identifier(dataset.table_name)
     db.execute(text(f'DROP TABLE IF EXISTS "{schema}"."{table}"'))
+    history = assert_identifier(org_history_schema_name(dataset.organization_id))
+    archives = db.scalars(select(DatasetVersion.archive_table).where(
+        DatasetVersion.dataset_id == dataset.id, DatasetVersion.archive_table.is_not(None)))
+    for archive in archives:  # earlier versions' rows go with the dataset
+        db.execute(text(f'DROP TABLE IF EXISTS "{history}"."{assert_identifier(archive)}"'))
     db.delete(dataset)
     db.commit()

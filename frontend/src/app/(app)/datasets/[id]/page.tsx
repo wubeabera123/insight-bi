@@ -7,6 +7,7 @@ import { use } from "react";
 
 import { ColumnAccess } from "@/components/column-access";
 import { DataTable } from "@/components/data-table";
+import { DatasetVersions } from "@/components/dataset-versions";
 import { Alert, Badge, Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -33,7 +34,9 @@ export default function DatasetPage({ params }: { params: Promise<{ id: string }
         <>
           <PageHeader
             title={data.dataset.name}
-            description={`${formatNumber(data.dataset.row_count)} rows · table ${data.dataset.table_name} · from ${data.dataset.source_filename}`}
+            description={`${formatNumber(data.dataset.row_count)} rows · table ${data.dataset.table_name} · from ${data.dataset.source_filename}${
+              data.dataset.version > 1 ? ` · version ${data.dataset.version}` : ""
+            }`}
           />
           <Card className="mb-6">
             <h2 className="mb-3 font-medium">Columns</h2>
@@ -55,7 +58,9 @@ export default function DatasetPage({ params }: { params: Promise<{ id: string }
               </p>
             )}
           </Card>
-          {canManage && <ColumnAccess dataset={data.dataset} />}
+          {canManage && <DatasetVersions dataset={data.dataset} />}
+          {/* keyed by version: a newer upload may drop restricted columns */}
+          {canManage && <ColumnAccess key={data.dataset.version} dataset={data.dataset} />}
           <h2 className="mb-3 font-medium">First {data.rows.length} rows</h2>
           <DataTable
             columns={data.dataset.columns.map((c) => c.name)}

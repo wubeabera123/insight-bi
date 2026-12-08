@@ -32,6 +32,7 @@ class DatasetOut(BaseModel):
     # Members get {} and only the columns they can see, plus how many are hidden from them.
     restricted_columns: dict[str, list[uuid.UUID]] = {}
     hidden_column_count: int = 0
+    version: int = 1  # data version: a new upload of the file adds one
 
 
 class DatasetPreview(BaseModel):
@@ -45,3 +46,39 @@ class ColumnAccessIn(BaseModel):
     restricted_columns: dict[str, list[uuid.UUID]] = Field(
         default_factory=dict, examples=[{"salary_etb": ["5f1c...member user id"]}]
     )
+
+
+class DatasetVersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    version: int
+    source_filename: str
+    row_count: int
+    column_count: int
+    created_at: datetime
+    created_by: str | None = None  # name or email of who uploaded it
+    current: bool = False
+    kept: bool = True  # are its rows still kept (can be previewed and restored)?
+    restored_from: int | None = None
+
+
+class ColumnChangesOut(BaseModel):
+    """What a new upload changes: shown before the data is replaced."""
+
+    old_rows: int
+    new_rows: int
+    added: list[str]
+    removed: list[str]
+    retyped: list[dict[str, str]]  # {"column", "old", "new"}
+    affected_tiles: list[str]  # dashboard tiles that read a removed column
+
+
+class ReplaceOut(BaseModel):
+    dataset: DatasetOut
+    changes: ColumnChangesOut
+
+
+class VersionPreview(BaseModel):
+    version: DatasetVersionOut
+    rows: list[dict[str, Any]]

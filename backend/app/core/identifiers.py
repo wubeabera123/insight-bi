@@ -18,6 +18,11 @@ def org_schema_name(organization_id: uuid.UUID) -> str:
     return assert_identifier(f"org_{organization_id.hex}")
 
 
+def org_history_schema_name(organization_id: uuid.UUID) -> str:
+    """Schema holding earlier versions of an organization's datasets (no access for the AI role)."""
+    return assert_identifier(f"org_{organization_id.hex}_history")
+
+
 def org_reader_role(organization_id: uuid.UUID) -> str:
     """Read-only Postgres role that AI-generated SQL runs as."""
     return assert_identifier(f"org_{organization_id.hex}_reader")

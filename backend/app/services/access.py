@@ -70,7 +70,7 @@ def view_of(membership: Membership, dataset: Dataset) -> Dataset:
         source_filename=dataset.source_filename, row_count=dataset.row_count,
         columns=[c for c in dataset.columns if c["name"] not in hidden],
         connection_id=dataset.connection_id, source_table=dataset.source_table,
-        created_at=dataset.created_at, updated_at=dataset.updated_at, restricted_columns={},
+        created_at=dataset.created_at, updated_at=dataset.updated_at, restricted_columns={}, version=dataset.version,
     )
 
 

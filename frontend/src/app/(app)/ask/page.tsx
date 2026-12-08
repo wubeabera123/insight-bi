@@ -263,7 +263,7 @@ function AskPageContent() {
   const activeScope = scopeDataset ? scope : ""; // ignore an id that isn't (or is no longer) ours
 
   // Built from the uploaded data's own columns and values; refreshes when datasets change.
-  const datasetKey = datasets.data?.map((d) => d.id).join(",") ?? "";
+  const datasetKey = datasets.data?.map((d) => `${d.id}:${d.version}`).join(",") ?? "";
   const suggestions = useQuery({
     queryKey: ["suggestions", datasetKey, activeScope],
     queryFn: () => api<Suggestion[]>(`/ask/suggestions${activeScope ? `?dataset_id=${activeScope}` : ""}`),

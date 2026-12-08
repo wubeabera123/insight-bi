@@ -67,6 +67,39 @@ export interface Dataset {
   updated_at?: string | null;
   restricted_columns: Record<string, string[]>; // owners/admins: column -> members who may see it
   hidden_column_count: number; // members: columns hidden from them
+  version: number; // data version: a newer upload adds one
+}
+
+export interface DatasetVersion {
+  id: string;
+  version: number;
+  source_filename: string;
+  row_count: number;
+  column_count: number;
+  created_at: string;
+  created_by: string | null;
+  current: boolean;
+  kept: boolean; // are its rows still kept (preview / restore)?
+  restored_from: number | null;
+}
+
+export interface ColumnChanges {
+  old_rows: number;
+  new_rows: number;
+  added: string[];
+  removed: string[];
+  retyped: { column: string; old: string; new: string }[];
+  affected_tiles: string[]; // dashboard tiles that read a removed column
+}
+
+export interface ReplaceResult {
+  dataset: Dataset;
+  changes: ColumnChanges;
+}
+
+export interface VersionPreview {
+  version: DatasetVersion;
+  rows: Record<string, unknown>[];
 }
 
 export interface DatasetPreview {

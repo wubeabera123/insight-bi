@@ -40,3 +40,5 @@ class Dataset(IdMixin, TimestampMixin, Base):
     # Column-level permissions: {"salary_etb": ["<user id>", ...]}. A listed column is hidden
     # from members except the listed ones; owners and admins always see every column.
     restricted_columns: Mapped[dict[str, list[str]]] = mapped_column(JSONB, default=dict)
+    # Number of the current data version (see DatasetVersion): a new upload of the file adds one.
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
