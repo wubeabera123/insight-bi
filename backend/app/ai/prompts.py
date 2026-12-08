@@ -56,6 +56,15 @@ the new question; ignore them when they don't.
 {examples}"""
 
 
+FOLLOW_UP_PROMPT = """
+
+This is a conversation. The user may ask a follow-up that refers to their earlier questions
+("now only for Hawassa", "what about last year?", "split it by month", "and the top 5?").
+Treat a follow-up as a change to the previous query: keep its metrics, filters and periods,
+and change only what the follow-up asks for. Always return the complete new query.
+If the new question is unrelated to the earlier ones, answer it on its own."""
+
+
 DEFINITIONS_PROMPT = """
 
 Company definitions: this company's meaning of these terms. When the question uses one,
@@ -80,9 +89,11 @@ def sql_messages(
     today: date,
     examples: list[tuple[str, str]] | None = None,
     definitions: list[tuple[str, str, str | None]] | None = None,
+    history: list[tuple[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     """`examples` are (question, sql) pairs users marked correct (see services/feedback.py);
-    `definitions` are glossary terms relevant to the question (see services/glossary.py)."""
+    `definitions` are glossary terms relevant to the question (see services/glossary.py);
+    `history` is the conversation so far, oldest first: (question, sql) of earlier answers."""
     system = SQL_SYSTEM_PROMPT.format(
         today=today.isoformat(),
         cannot=CANNOT_ANSWER,
@@ -95,18 +106,22 @@ def sql_messages(
     if examples:
         shown = "\n\n".join(f"Question: {q}\n```sql\n{sql}\n```" for q, sql in examples)
         system += EXAMPLES_PROMPT.format(examples=shown)
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": question},
-    ]
+    if history:
+        system += FOLLOW_UP_PROMPT
+    turns = []
+    for earlier, sql in history or []:  # earlier answers as real chat turns
+        turns += [{"role": "user", "content": earlier}, {"role": "assistant", "content": f"```sql\n{sql}\n```"}]
+    return [{"role": "system", "content": system}, *turns, {"role": "user", "content": question}]
 
 
 def explain_messages(
-    question: str, columns: list[str], rows: list[list[Any]], total_rows: int
+    question: str, columns: list[str], rows: list[list[Any]], total_rows: int, context: str | None = None
 ) -> list[dict[str, str]]:
+    """`context`: the earlier questions when this one is a follow-up."""
     sample = [dict(zip(columns, r)) for r in rows[:20]]
+    asked = f"Earlier questions: {context}\nFollow-up question: {question}" if context else f"Question: {question}"
     content = (
-        f"Question: {question}\n"
+        f"{asked}\n"
         f"Result ({total_rows} rows, first {len(sample)} shown):\n"
         f"{json.dumps(sample, default=str, ensure_ascii=False)}"
     )

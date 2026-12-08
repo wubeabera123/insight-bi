@@ -103,8 +103,9 @@ def verified_examples(
             continue
         if restrictions and restrictions.blocks(log.sql):
             continue
-        score = similarity(question, log.question)
-        key = " ".join(sorted(_words(log.question)))
+        asked = log.full_question  # a follow-up's SQL is complete; its question needs the conversation
+        score = similarity(question, asked)
+        key = " ".join(sorted(_words(asked)))
         if score >= MIN_SIMILARITY and (key not in best or score > best[key].similarity):
-            best[key] = Example(log.question, log.sql, score)
+            best[key] = Example(asked, log.sql, score)
     return sorted(best.values(), key=lambda e: e.similarity, reverse=True)[:limit]

@@ -23,6 +23,8 @@ from app.services.feedback import verified_examples
 from app.services.glossary import relevant_terms
 
 MAX_ATTEMPTS = 2  # first try + one self-correction
+MAX_FOLLOW_UP_TURNS = 3  # earlier answers the AI sees for a follow-up question
+MAX_CONTEXT_CHARS = 600  # earlier questions kept as text (History, dashboards, exports)
 
 
 class NoDatasetsError(Exception):
@@ -31,6 +33,19 @@ class NoDatasetsError(Exception):
 
 class QueryLogNotFound(Exception):
     pass
+
+
+class PreviousAnswerNotFound(Exception):
+    """The answer a follow-up builds on doesn't exist here, or reads columns this person can't see."""
+
+
+@dataclass
+class Conversation:
+    """What a follow-up question builds on."""
+
+    parent_id: uuid.UUID
+    context: str  # earlier questions as text: "Revenue by branch last month"
+    turns: list[tuple[str, str]]  # (question, sql) of earlier answers, oldest first
 
 
 @dataclass
@@ -52,6 +67,8 @@ class AskResult:
     dataset_ids: list[str] = field(default_factory=list)  # what the question was about
     examples_used: int = 0  # verified (thumbs-up) answers shown to the AI as examples
     glossary_terms: list[str] = field(default_factory=list)  # company definitions the AI was given
+    follow_up_of: uuid.UUID | None = None  # the answer this follow-up builds on
+    context: str | None = None  # its earlier questions, as text
 
 
 def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | None = None) -> list[Dataset]:
@@ -73,6 +90,32 @@ def _load_datasets(db: Session, membership: Membership, dataset_id: uuid.UUID | 
     return datasets
 
 
+def load_conversation(db: Session, membership: Membership, log_id: uuid.UUID) -> Conversation:
+    """The earlier answers a follow-up builds on (up to MAX_FOLLOW_UP_TURNS, oldest first).
+    Answers that read columns this person can't see are never shown to the AI on their behalf."""
+    restrictions = org_restrictions(db, membership)
+
+    def get(id_: uuid.UUID | None) -> QueryLog | None:
+        if id_ is None:
+            return None
+        return db.scalar(select(QueryLog).where(QueryLog.id == id_,
+                                                QueryLog.organization_id == membership.organization_id))
+
+    parent = get(log_id)
+    if parent is None or (parent.sql and restrictions.blocks(parent.sql)):
+        raise PreviousAnswerNotFound()
+    turns, node, seen = [], parent, set()
+    while node is not None and len(turns) < MAX_FOLLOW_UP_TURNS and node.id not in seen:
+        seen.add(node.id)
+        if node.status == "success" and node.sql and not restrictions.blocks(node.sql):
+            turns.append((node.question, node.sql))
+        node = get(node.follow_up_of_id)
+    context = parent.full_question
+    if len(context) > MAX_CONTEXT_CHARS:  # long conversations keep their latest questions
+        context = "… " + context[-MAX_CONTEXT_CHARS:].split(" → ", 1)[-1]
+    return Conversation(parent.id, context, turns[::-1])
+
+
 def ask_question(
     db: Session,
     membership: Membership,
@@ -83,26 +126,33 @@ def ask_question(
     log: bool = True,  # evaluations don't write to the organization's history
     dataset_id: uuid.UUID | None = None,  # answer only from this dataset
     learn: bool = True,  # use the organization's knowledge: thumbs-up examples and glossary (evals turn it off)
+    follow_up_of: uuid.UUID | None = None,  # a follow-up ("now only for Hawassa") to this earlier answer
 ) -> AskResult:
     settings = get_settings()
     llm = llm or LLMClient.from_settings()
     started = time.perf_counter()
 
+    conversation = load_conversation(db, membership, follow_up_of) if follow_up_of else None
     datasets = _load_datasets(db, membership, dataset_id)
     allowed_tables = {d.table_name for d in datasets}
     # Column-level permissions: the AI only learns about the columns this person may see.
     restrictions = restrictions_for(membership, datasets)
     schema_context = build_schema_context([view_of(membership, d) for d in datasets])
-    examples = (verified_examples(db, membership.organization_id, question, allowed_tables, restrictions)
+    # A follow-up alone ("now only for Hawassa") says little: search with the whole conversation.
+    search = f"{conversation.context} → {question}" if conversation else question
+    examples = (verified_examples(db, membership.organization_id, search, allowed_tables, restrictions)
                 if learn else [])
-    glossary = [m.term for m in relevant_terms(db, membership.organization_id, question)] if learn else []
+    glossary = [m.term for m in relevant_terms(db, membership.organization_id, search)] if learn else []
     definitions = [(t.term, t.definition, None if _mentions(t.calculation, restrictions) else t.calculation)
                    for t in glossary]
     messages = prompts.sql_messages(
-        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples], definitions
+        schema_context, question, today or date.today(), [(e.question, e.sql) for e in examples], definitions,
+        history=conversation.turns if conversation else None,
     )
     result = AskResult(question=question, status="failed", model=llm.model, examples_used=len(examples),
-                       glossary_terms=[t.term for t in glossary])
+                       glossary_terms=[t.term for t in glossary],
+                       follow_up_of=conversation.parent_id if conversation else None,
+                       context=conversation.context if conversation else None)
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result.attempts = attempt
@@ -113,7 +163,7 @@ def ask_question(
             # Lane 2: a question ABOUT the data -> described from the stored profile, no query.
             result.status = "about_data"
             result.explanation = llm.chat(
-                prompts.about_data_messages(schema_context, question, definitions), temperature=0.2, max_tokens=400
+                prompts.about_data_messages(schema_context, search, definitions), temperature=0.2, max_tokens=400
             ).text.replace("**", "").strip()
             break
         if lane == "off_topic":
@@ -155,7 +205,7 @@ def ask_question(
         break
 
     if result.status == "success" and explain and result.rows:
-        result.explanation = _explain(llm, question, result.columns, result.rows)
+        result.explanation = _explain(llm, question, result.columns, result.rows, result.context)
 
     result.duration_ms = int((time.perf_counter() - started) * 1000)
     result.dataset_ids = _datasets_used(result, datasets, dataset_id)
@@ -174,6 +224,8 @@ def ask_question(
         duration_ms=result.duration_ms,
         model=result.model,
         dataset_ids=result.dataset_ids,
+        follow_up_of_id=result.follow_up_of,
+        context=result.context,
     )
     db.add(entry)
     db.commit()
@@ -212,10 +264,11 @@ def _lane(reply: str) -> str:
     return "sql"
 
 
-def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]]) -> str | None:
+def _explain(llm: LLMClient, question: str, columns: list[str], rows: list[list[Any]],
+             context: str | None = None) -> str | None:
     try:
         text = llm.chat(
-            prompts.explain_messages(question, columns, rows, len(rows)),
+            prompts.explain_messages(question, columns, rows, len(rows), context),
             temperature=0.2,
             max_tokens=200,
         ).text
@@ -255,7 +308,7 @@ def explain_logged_query(
     if not data.rows:
         return None
     log.explanation = _explain(
-        llm or LLMClient.from_settings(), log.question, data.columns, jsonable_encoder(data.rows)
+        llm or LLMClient.from_settings(), log.question, data.columns, jsonable_encoder(data.rows), log.context
     )
     db.commit()
     return log.explanation

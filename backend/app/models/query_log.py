@@ -37,3 +37,12 @@ class QueryLog(IdMixin, TimestampMixin, Base):
     feedback_note: Mapped[str | None] = mapped_column(Text)  # "what was wrong?"
     feedback_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Follow-up questions ("now only for Hawassa"): the answer this one builds on, and the
+    # earlier questions of the conversation as text ("Revenue by branch last month").
+    follow_up_of_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("query_logs.id", ondelete="SET NULL"))
+    context: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def full_question(self) -> str:
+        """The question with its conversation, readable on its own (History, dashboards, exports)."""
+        return f"{self.context} → {self.question}" if self.context else self.question

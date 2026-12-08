@@ -9,6 +9,8 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500, examples=["Which branch had the highest revenue last month?"])
     dataset_id: uuid.UUID | None = Field(default=None, description="Answer only from this dataset (default: all of them)")
     explain: bool = Field(default=True, description="Also ask the AI for a plain-language summary")
+    follow_up_of: uuid.UUID | None = Field(
+        default=None, description="Id of an earlier answer this question follows up on (e.g. 'now only for Hawassa')")
 
 
 class AskResponse(BaseModel):
@@ -27,6 +29,8 @@ class AskResponse(BaseModel):
     model: str
     examples_used: int = 0  # verified (thumbs-up) answers the AI learned from for this question
     glossary_terms: list[str] = []  # company definitions (glossary) the AI followed
+    follow_up_of: uuid.UUID | None = None  # the earlier answer this follow-up built on
+    context: str | None = None  # the earlier questions of the conversation
 
 
 class QueryLogOut(BaseModel):
@@ -46,6 +50,8 @@ class QueryLogOut(BaseModel):
     created_at: datetime
     feedback: Literal["up", "down"] | None = None
     feedback_note: str | None = None
+    follow_up_of_id: uuid.UUID | None = None
+    context: str | None = None  # earlier questions when this was a follow-up
 
 
 class FeedbackIn(BaseModel):

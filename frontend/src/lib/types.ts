@@ -92,6 +92,8 @@ export interface AskResponse {
   model: string;
   examples_used: number; // 👍 answers the AI followed as examples
   glossary_terms: string[]; // company definitions the AI followed
+  follow_up_of: string | null; // the earlier answer this follow-up built on
+  context: string | null; // earlier questions of the conversation ("Revenue by branch → Only October")
 }
 
 export type Feedback = "up" | "down";
@@ -117,6 +119,8 @@ export interface QueryLog {
   created_at: string;
   feedback: Feedback | null;
   feedback_note: string | null;
+  follow_up_of_id: string | null;
+  context: string | null; // earlier questions when this was a follow-up
 }
 
 // ---------- Insights: "why did X change?" ----------

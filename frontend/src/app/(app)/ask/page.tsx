@@ -1,7 +1,20 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookA, BookOpen, CircleCheck, CircleHelp, CircleX, GraduationCap, MessageCircleOff, Send, Sparkles } from "lucide-react";
+import {
+  BookA,
+  BookOpen,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  CornerDownRight,
+  GraduationCap,
+  MessageCircleOff,
+  MessageSquarePlus,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -97,6 +110,23 @@ function AvailableColumns({ datasets }: { datasets: Dataset[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Earlier questions of the conversation, oldest first (the latest answer is shown in full below). */
+function Conversation({ turns }: { turns: AskResponse[] }) {
+  if (turns.length === 0) return null;
+  return (
+    <ol className="mb-4 space-y-1.5 border-l-2 border-border pl-4 text-sm">
+      {turns.map((t, i) => (
+        <li key={t.id ?? i} className="text-text-secondary">
+          <span className="font-medium text-text">{t.question}</span>
+          <span className="ml-2 text-xs text-text-muted">
+            {t.status === "success" ? `${formatNumber(t.row_count)} row${t.row_count === 1 ? "" : "s"}` : "no answer"}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -242,18 +272,38 @@ function AskPageContent() {
   });
   const multipleDatasets = new Set(suggestions.data?.map((s) => s.dataset_id)).size > 1;
 
+  // The conversation: every answer so far, oldest first. A typed question follows up on the latest
+  // answer ("now only for Hawassa") until the user starts a new question.
+  const [turns, setTurns] = useState<AskResponse[]>([]);
+  const [followUp, setFollowUp] = useState(true);
+  const latest = turns.at(-1);
+  const canFollowUp = latest?.status === "success" && !!latest.id;
+  const followingUp = canFollowUp && followUp;
+
   const ask = useMutation({
-    mutationFn: ({ q, datasetId }: { q: string; datasetId: string | null }) =>
-      api<AskResponse>("/ask", { json: { question: q, explain: false, dataset_id: datasetId } }),
+    mutationFn: ({ q, datasetId, followUpOf }: { q: string; datasetId: string | null; followUpOf: string | null }) =>
+      api<AskResponse>("/ask", { json: { question: q, explain: false, dataset_id: datasetId, follow_up_of: followUpOf } }),
+    onSuccess: (result, { followUpOf }) => {
+      setTurns((prev) => (followUpOf ? [...prev, result] : [result]));
+      setFollowUp(true);
+      setQuestion("");
+    },
   });
   const elapsed = useElapsedSeconds(ask.isPending);
 
-  /** Typed questions use the selected dataset; a suggestion always uses its own dataset. */
-  function submit(q: string, datasetId: string | null = activeScope || null) {
+  /** Typed questions use the selected dataset and follow up on the latest answer;
+   * a suggestion always starts a new question about its own dataset. */
+  function submit(q: string, datasetId: string | null = activeScope || null, fresh = false) {
     const trimmed = q.trim();
     if (trimmed.length < 3 || ask.isPending) return;
     setQuestion(trimmed);
-    ask.mutate({ q: trimmed, datasetId });
+    ask.mutate({ q: trimmed, datasetId, followUpOf: !fresh && followingUp && latest?.id ? latest.id : null });
+  }
+
+  function startOver() {
+    setTurns([]);
+    setQuestion("");
+    ask.reset();
   }
 
   const noData = datasets.data && datasets.data.length === 0;
@@ -270,7 +320,15 @@ function AskPageContent() {
         </div>
       )}
 
-      <DatasetFilter datasets={newestFirst} value={activeScope} onChange={setScope} label="Ask about" />
+      <DatasetFilter
+        datasets={newestFirst}
+        value={activeScope}
+        onChange={(id) => {
+          setScope(id);
+          startOver(); // a conversation is about one set of data
+        }}
+        label="Ask about"
+      />
 
       <form
         onSubmit={(e) => {
@@ -279,6 +337,28 @@ function AskPageContent() {
         }}
         className="mb-4"
       >
+        {canFollowUp && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+            {followingUp ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-accent">
+                <CornerDownRight className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">Following up on: {latest.question}</span>
+                <button type="button" onClick={() => setFollowUp(false)} aria-label="Ask a new question instead" className="rounded-full hover:bg-accent/10">
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setFollowUp(true)} className="inline-flex items-center gap-1.5 text-text-muted hover:text-accent">
+                <CornerDownRight className="size-3.5" aria-hidden /> Follow up on the last answer
+              </button>
+            )}
+            {turns.length > 0 && (
+              <button type="button" onClick={startOver} className="inline-flex items-center gap-1.5 text-text-muted hover:text-accent">
+                <MessageSquarePlus className="size-3.5" aria-hidden /> New conversation
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 sm:flex-row sm:items-end">
           <label htmlFor="question" className="sr-only">Your question</label>
           <textarea
@@ -294,7 +374,9 @@ function AskPageContent() {
               }
             }}
             placeholder={
-              scopeDataset
+              followingUp
+                ? 'Ask a follow-up, e.g. "now only for last month" or "split it by branch"'
+                : scopeDataset
                 ? `Ask about "${scopeDataset.name}", e.g. ${suggestions.data?.[0]?.question ?? ""}`
                 : `e.g. ${suggestions.data?.[0]?.question ?? "Which product sold the most last month?"}`
             }
@@ -317,7 +399,7 @@ function AskPageContent() {
                 key={`${s.dataset_id}:${s.question}`}
                 type="button"
                 disabled={ask.isPending}
-                onClick={() => submit(s.question, s.dataset_id)}
+                onClick={() => submit(s.question, s.dataset_id, true)}
                 className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent disabled:opacity-50"
               >
                 {s.question}
@@ -337,7 +419,16 @@ function AskPageContent() {
         </Card>
       )}
       {ask.isError && <Alert>{ask.error.message}</Alert>}
-      {ask.data && !ask.isPending && <ResultView result={ask.data} datasets={scopeDataset ? [scopeDataset] : newestFirst} />}
+      {latest && (
+        <section aria-label="Answer" className={ask.isPending ? "mt-4 opacity-60" : undefined}>
+          <Conversation turns={turns.slice(0, -1)} />
+          <h2 className="mb-3 font-medium">
+            {turns.length > 1 && <CornerDownRight className="mr-1.5 inline size-4 text-text-muted" aria-hidden />}
+            {latest.question}
+          </h2>
+          <ResultView key={latest.id ?? turns.length} result={latest} datasets={scopeDataset ? [scopeDataset] : newestFirst} />
+        </section>
+      )}
     </>
   );
 }

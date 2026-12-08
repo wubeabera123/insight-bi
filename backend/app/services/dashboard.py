@@ -76,8 +76,8 @@ def create_tile(db: Session, membership: Membership, log_id: uuid.UUID, title: s
     tile = DashboardTile(
         organization_id=membership.organization_id,
         created_by_id=membership.user_id,
-        title=(title or log.question).strip()[:200],
-        question=log.question,
+        title=(title or log.full_question).strip()[:200],
+        question=log.full_question,
         sql=log.sql,
         dataset_ids=list(log.dataset_ids or []),
         position=(last if last is not None else -1) + 1,

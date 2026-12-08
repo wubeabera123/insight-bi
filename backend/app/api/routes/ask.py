@@ -20,6 +20,7 @@ from app.schemas.ask import (
 )
 from app.services.ask import (
     NoDatasetsError,
+    PreviousAnswerNotFound,
     QueryLogNotFound,
     ask_question,
     explain_logged_query,
@@ -36,8 +37,11 @@ def ask(data: AskRequest, db: DbSession, membership: AIMembership) -> AskRespons
     """Ask a business question in plain English; get SQL, results and an explanation."""
     try:
         result = ask_question(
-            db, membership, data.question.strip(), explain=data.explain, dataset_id=data.dataset_id
+            db, membership, data.question.strip(), explain=data.explain, dataset_id=data.dataset_id,
+            follow_up_of=data.follow_up_of,
         )
+    except PreviousAnswerNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The earlier answer was not found. Ask the full question.")
     except NoDatasetsError:
         detail = "Dataset not found" if data.dataset_id else "Upload a dataset before asking questions"
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail)

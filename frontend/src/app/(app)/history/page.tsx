@@ -83,6 +83,7 @@ export default function HistoryPage() {
             <Card key={log.id} className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
+                  {log.context && <p className="mb-0.5 text-xs text-text-muted">Follow-up to: {log.context}</p>}
                   <p className="font-medium">{log.question}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
                     <Badge tone={s.tone}>{s.label}</Badge>
@@ -113,7 +114,7 @@ export default function HistoryPage() {
                 <div className="flex flex-wrap items-start gap-2">
                   {log.status === "success" && !!log.row_count && <ExportMenu path={`/export/answer/${log.id}`} compact />}
                   <Link
-                    href={`/ask?q=${encodeURIComponent(log.question)}${
+                    href={`/ask?q=${encodeURIComponent(log.context ? `${log.context} → ${log.question}` : log.question)}${
                       log.dataset_ids?.length === 1 && names.has(log.dataset_ids[0]) ? `&dataset=${log.dataset_ids[0]}` : ""
                     }`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-text-secondary hover:text-text"

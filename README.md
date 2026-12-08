@@ -112,6 +112,12 @@ question -> prompt (rules + table descriptions + sample values)
          -> logged to query_logs
 ```
 
+**Follow-up questions.** After an answer, the next question builds on it ("now only for Hawassa",
+"split it by month"). The AI gets the last 3 answered questions with their SQL as chat turns, so it
+changes the previous query instead of starting over. History, dashboards and exports show the full
+conversation ("Revenue by branch → now only for Hawassa"). An earlier answer that reads columns the
+person can't see is never used.
+
 ## Explain a change ("why did sales drop?")
 The **Insights** page compares a measure between two periods (default: the latest complete month vs. the one before)
 and shows exactly where the change came from:
@@ -233,6 +239,6 @@ docker-compose.yml     # db + backend
 - [x] Column-level permissions: hide columns (e.g. salary) from members except chosen ones, enforced in the SQL itself
 - [x] Audit log: who changed what, when and from where; append-only (database trigger), filters, CSV export
 - [x] Export answers and the dashboard to Excel / PDF / PowerPoint (native, editable charts; respects column permissions)
-- [ ] Follow-up questions that keep context ("now only for Hawassa")
+- [x] Follow-up questions that keep context ("now only for Hawassa"): the AI sees the earlier questions and their SQL
 - [ ] Re-upload a newer version of a dataset, keeping history
 - [ ] Amharic questions and answers

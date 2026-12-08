@@ -185,7 +185,7 @@ def answer_section(db: Session, membership: Membership, log_id: uuid.UUID) -> Se
         raise ExportError("This answer's data is no longer available (was a dataset deleted?)", 409)
     except QueryExecutionError as exc:
         raise ExportError(f"Could not re-run the answer: {exc}", 409)
-    return Section(title=log.question, question=log.question, explanation=log.explanation, sql=log.sql,
+    return Section(title=log.full_question, question=log.full_question, explanation=log.explanation, sql=log.sql,
                    columns=data.columns, rows=[[clean(v) for v in r] for r in data.rows], truncated=data.truncated)
 
 
